@@ -28,6 +28,10 @@ class Game {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.autoClear = false;
+    r.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      console.error('WebGL 上下文丢失');
+    });
     document.getElementById('game').appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
@@ -79,6 +83,8 @@ class Game {
   _setupOverlay() {
     const ov = document.getElementById('overlay');
     const start = () => {
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
+      this.input.imeWarn = false;
       this.audio.init();
       this.input.requestLock();
     };
@@ -426,7 +432,7 @@ class Game {
       weaponId: wp.id, mode: wp.cur.mode, suppressed: W.suppressed, slots: wp.slots, slotIdx: wp.slotIdx,
       lower: wp.lower, scoped: this.scoped,
       dashCd: pl.dash.cd, dashMax: CFG.dash.cooldown, dashFx: this.dashFx,
-      grounded: pl.grounded, speed: pl.horizSpeed(),
+      grounded: pl.grounded, speed: pl.horizSpeed(), imeWarn: this.input.imeWarn,
       debris: fs.debris, particles: fs.particles, projectiles: this.projectiles.active.length,
     }, this.camera, this.targets.lastHit);
   }

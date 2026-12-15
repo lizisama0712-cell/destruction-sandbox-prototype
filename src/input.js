@@ -1,3 +1,8 @@
+const GAME_KEYS = new Set([
+  'Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyR', 'KeyF', 'KeyV', 'KeyB', 'KeyT',
+  'Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'ShiftLeft', 'ShiftRight',
+]);
+
 // 键鼠输入。支持指针锁定，也提供 hold/tap 接口给自动化测试使用。
 export class Input {
   constructor(dom) {
@@ -13,14 +18,29 @@ export class Input {
     this.wheel = 0;
     this.locked = false;
     this.freeLook = false; // 不支持指针锁定时的退化模式
+    this.imeWarn = false;  // 检测到中文输入法干扰时提示切换英文
+
+    const isEditable = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
     addEventListener('keydown', (e) => {
-      if (['Space', 'Tab', 'KeyQ'].includes(e.code) && this.locked) e.preventDefault();
+      if ((this.locked || this.freeLook) && !isEditable(document.activeElement)) {
+        if (GAME_KEYS.has(e.code)) e.preventDefault();
+        if (e.isComposing || e.key === 'Process' || e.keyCode === 229) this.imeWarn = true;
+      }
       if (e.repeat) return;
       this.keys.add(e.code);
       this.pressed.add(e.code);
     });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    addEventListener('keyup', (e) => {
+      // 防止按钮获得焦点时松开空格触发 click，导致游戏异常切出或重锁
+      if ((this.locked || this.freeLook) && !isEditable(document.activeElement) && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+      }
+      this.keys.delete(e.code);
+    });
+    addEventListener('compositionstart', () => {
+      if (this.locked || this.freeLook) this.imeWarn = true;
+    });
     addEventListener('mousedown', (e) => {
       if (!this.locked && !this.freeLook) return;
       this.buttons.add(e.button);
@@ -39,11 +59,18 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); this.buttons.clear(); });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.dom;
-      if (!this.locked) { this.keys.clear(); this.buttons.clear(); }
+      if (this.locked) {
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
+      } else {
+        this.keys.clear();
+        this.buttons.clear();
+      }
     });
   }
 
   requestLock() {
+    // 锁定前移除按钮焦点，防止按空格/回车误触按钮
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
     // 优先使用原始鼠标输入（无系统加速）；不支持时退回普通锁定；仍失败会触发 pointerlockerror
     try {
       const p = this.dom.requestPointerLock({ unadjustedMovement: true });
