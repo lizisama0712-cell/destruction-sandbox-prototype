@@ -2,7 +2,7 @@
 import { CFG, DEFAULT_CONFIG, saveConfig, resetConfig } from './config.js';
 
 const SECTION_NAMES = {
-  player: '人物移动', camera: '镜头', dash: '短距离位移', weapon: '重型机炮',
+  player: '人物移动', camera: '镜头', dash: '短距离位移', weapon: 'HC-30 重型机炮', guns: '其他枪械（步枪 / 冲锋枪 / 手枪）', targets: '人形靶 / 插板 / 身体破坏', terrain: '地形',
   explosion: '爆炸', debris: '碎片 / 性能', graphics: '画面', audio: '声音', materials: '材料耐久',
 };
 

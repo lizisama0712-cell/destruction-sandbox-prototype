@@ -68,6 +68,79 @@ export const DEFAULT_CONFIG = {
     fireShake: 0.14,
     kickBack: 0.085,         // 枪模后坐位移
     kickRot: 0.09,
+    // —— 第三阶段：对人物的伤害 ——
+    damage: 70,              // 直接命中的伤害（另有爆炸溅射）
+    penetration: 6,          // 穿甲等级（高于任何插板）
+    armorDamage: 1.1,        // 对护甲耐久的伤害倍率
+    impactFx: 1.0,           // 命中火光/爆炸效果倍率（全游戏最大）
+    adsTime: 0.26,           // 开镜耗时（秒）
+    moveMul: 1.0,            // 移动速度倍率
+    drawTime: 0.55,          // 切出耗时
+  },
+  // 常规枪械（伤害都远小于机炮；命中火光 < 机炮的一半）。按 T 可调。
+  guns: {
+    ak: {
+      fireRate: 10, magazineSize: 30, reloadTime: 2.5, tacticalReloadTime: 2.0, chamberRound: true,
+      damage: 40, penetration: 4, armorDamage: 1.0, headMul: 2.2, limbMul: 0.6,
+      brickDamage: 14, craterRadius: 0.4, impactFx: 0.35,
+      projectileSpeed: 420, projectileGravity: 4, projectileLife: 1.5,
+      spreadBase: 0.15, spreadMove: 0.9, spreadSprint: 2.2, spreadAir: 2.4, spreadPerShot: 0.12, spreadMax: 2.6, spreadRecovery: 6, adsSpreadMul: 0.25,
+      recoilPitch: 0.8, recoilYaw: 0.42, recoilKeep: 0.35, adsRecoilMul: 0.75,
+      fireShake: 0.06, kickBack: 0.05, kickRot: 0.05,
+      adsFov: 64, adsTime: 0.24, moveMul: 1.03, drawTime: 0.45, loudness: 0.85,
+    },
+    ar: {
+      fireRate: 13, magazineSize: 30, reloadTime: 2.3, tacticalReloadTime: 1.85, chamberRound: true,
+      damage: 32, penetration: 3, armorDamage: 1.0, headMul: 2.2, limbMul: 0.65,
+      brickDamage: 11, craterRadius: 0.35, impactFx: 0.28,
+      projectileSpeed: 460, projectileGravity: 4, projectileLife: 1.5,
+      spreadBase: 0.12, spreadMove: 0.75, spreadSprint: 2.0, spreadAir: 2.2, spreadPerShot: 0.09, spreadMax: 2.2, spreadRecovery: 7, adsSpreadMul: 0.22,
+      recoilPitch: 0.55, recoilYaw: 0.3, recoilKeep: 0.3, adsRecoilMul: 0.72,
+      fireShake: 0.045, kickBack: 0.04, kickRot: 0.04,
+      adsFov: 64, adsTime: 0.22, moveMul: 1.04, drawTime: 0.42, loudness: 0.8,
+    },
+    smg: {
+      fireRate: 14, magazineSize: 30, reloadTime: 2.2, tacticalReloadTime: 1.7, chamberRound: true,
+      damage: 24, penetration: 2, armorDamage: 0.6, headMul: 1.9, limbMul: 0.7,
+      brickDamage: 6, craterRadius: 0.25, impactFx: 0.2,
+      projectileSpeed: 330, projectileGravity: 5, projectileLife: 1.2,
+      spreadBase: 0.3, spreadMove: 0.5, spreadSprint: 1.2, spreadAir: 1.4, spreadPerShot: 0.08, spreadMax: 2.4, spreadRecovery: 8, adsSpreadMul: 0.4,
+      recoilPitch: 0.42, recoilYaw: 0.32, recoilKeep: 0.25, adsRecoilMul: 0.8,
+      fireShake: 0.03, kickBack: 0.03, kickRot: 0.03,
+      adsFov: 66, adsTime: 0.17, moveMul: 1.08, drawTime: 0.35, loudness: 0.65,
+    },
+    pistol: {
+      fireRate: 6.5, magazineSize: 17, reloadTime: 1.7, tacticalReloadTime: 1.35, chamberRound: true,
+      damage: 28, penetration: 2, armorDamage: 0.55, headMul: 2.0, limbMul: 0.7,
+      brickDamage: 7, craterRadius: 0.25, impactFx: 0.18,
+      projectileSpeed: 300, projectileGravity: 5, projectileLife: 1.2,
+      spreadBase: 0.35, spreadMove: 0.6, spreadSprint: 1.3, spreadAir: 1.6, spreadPerShot: 0.35, spreadMax: 2.2, spreadRecovery: 9, adsSpreadMul: 0.45,
+      recoilPitch: 1.3, recoilYaw: 0.35, recoilKeep: 0.1, adsRecoilMul: 0.8,
+      fireShake: 0.04, kickBack: 0.035, kickRot: 0.09,
+      adsFov: 70, adsTime: 0.14, moveMul: 1.1, drawTime: 0.3, loudness: 0.6,
+    },
+  },
+  // 人形靶：三套独立数值 —— 生命值（击杀判定）、身体结构耐久（肢体断裂/彻底破坏）、插板耐久
+  targets: {
+    health: 100,             // 生命值：归零记一次击杀（靶子不倒，可以继续破坏）
+    bodyDurability: 600,     // 身体累计结构伤害达到此值 → 彻底破坏（HC-30 约 4~5 发，低威力武器约一个弹匣）
+    partHp: { head: 110, chest: 170, abdomen: 150, pelvis: 150, armUpper: 80, armLower: 65, legUpper: 100, legLower: 90 },
+    chestMul: 1.0,           // 生命伤害的部位倍率（头部/四肢倍率由武器决定）
+    stomachMul: 0.9,
+    blockedDamage: 0.2,      // 未击穿插板时仍造成的钝伤比例
+    penOverMul: 0.9,         // 穿甲等级高于插板等级时的伤害保留
+    penEqualMul: 0.7,        // 穿甲等级等于插板等级时的伤害保留
+    armorStructMul: 0.35,    // 插板挡住时，身体结构受到的伤害比例
+    worndown: 0.3,           // 插板耐久低于该比例时视为低一级
+    plateDurability: { lv3: 110, lv4: 130, lv5: 150 },  // 主插板（前胸/后背）
+    smallPlateMul: 0.55,     // 侧板、肩板、裆部小插板的耐久倍率
+    helmetDurability: { lv2: 70, lv3: 90, lv4: 110 },
+    explosionDamage: 110,    // 机炮爆炸对生命值的中心伤害
+    explosionStruct: 65,     // 机炮爆炸对身体结构的中心伤害
+    explosionPlate: 0.3,     // 爆炸对插板耐久的伤害比例
+    explosionRadius: 3.0, explosionPartRadius: 0.55, explosionPartMul: 0.7,
+    detachedLife: 30,        // 脱落肢体在场景中保留的时间（秒）
+    respawnTime: 6,          // 彻底破坏后自动复活（秒）；也可以对准后按 0 立即复活
   },
   explosion: {
     radius: 2.4,
@@ -110,7 +183,7 @@ export const DEFAULT_CONFIG = {
   },
 };
 
-const STORAGE_KEY = 'destruction-proto-config-v2';
+const STORAGE_KEY = 'destruction-proto-config-v3';
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 

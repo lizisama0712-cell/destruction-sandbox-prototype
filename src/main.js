@@ -11,6 +11,9 @@ import { ViewModel } from './viewmodel.js';
 import { Projectiles, Weapon } from './weapon.js';
 import { HUD } from './hud.js';
 import { TuningPanel } from './tuning.js';
+import { TargetSystem } from './targets.js';
+import { Gunsmith } from './gunsmith.js';
+import { GUNS } from './guns.js';
 
 const DEG = Math.PI / 180;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -45,9 +48,13 @@ class Game {
     this.player = new Player(this.world);
     this.viewmodel = new ViewModel(r);
     this.viewmodel.onEvent = (name, data) => this.onReloadEvent(name, data);
-    this.projectiles = new Projectiles(this.scene, this.world, (hit, dir) => this.onProjectileHit(hit, dir));
+    this.targets = new TargetSystem(this.scene, this.world, this.fx);
+    this.targets.onEvent = (type, data) => this.onTargetEvent(type, data);
+    this.projectiles = new Projectiles(this.scene, (o, d, t) => this.raycastAll(o, d, t), (hit, dir, shot) => this.onProjectileHit(hit, dir, shot));
     this.hud = new HUD();
     this.weapon = new Weapon(this);
+    this.viewmodel.setRig(this.weapon.id, this.weapon.cur.att);
+    this.gunsmith = new Gunsmith(this);
     this.tuning = new TuningPanel((key) => this.onConfigChange(key));
 
     this.world.onBrickDestroyed = (b, point) => this.onBrickDestroyed(b, point);
@@ -57,7 +64,7 @@ class Game {
     this.fovPunch = 0;
     this.dashFx = 0;
     this.running = false;
-    this.stats = { explosions: 0, bricksDestroyed: 0, bricksDetached: 0, craters: 0, frames: 0, magsDropped: 0 };
+    this.stats = { explosions: 0, bulletHits: 0, bodyHits: 0, kills: 0, bricksDestroyed: 0, bricksDetached: 0, craters: 0, frames: 0, magsDropped: 0 };
     this.clock = new THREE.Clock();
     this._fwd = new THREE.Vector3();
 
@@ -80,7 +87,8 @@ class Game {
         this.running = true;
         ov.style.display = 'none';
         if (this.tuning.open) this.tuning.toggle(false);
-      } else if (!this.tuning.open && !this.input.freeLook) {
+        if (this.gunsmith.open) this.gunsmith.toggle(false);
+      } else if (!this.tuning.open && !this.gunsmith.open && !this.input.freeLook) {
         this.running = false;
         ov.style.display = 'flex';
         document.getElementById('start-btn').textContent = '继续';
@@ -95,7 +103,17 @@ class Game {
     });
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyF' && !e.repeat && this.running) this.flashlightOn = !this.flashlightOn;
+      if (e.code === 'KeyB' && !e.repeat && (this.running || this.gunsmith.open)) {
+        const open = !this.gunsmith.open;
+        if (open && this.tuning.open) this.tuning.toggle(false);
+        this.gunsmith.toggle(open);
+        if (open) document.exitPointerLock?.();
+        else if (!this.input.freeLook) this.input.requestLock();
+      }
+      if (e.code === 'Escape' && this.gunsmith.open) { this.gunsmith.toggle(false); if (!this.input.freeLook) this.input.requestLock(); }
+      if (e.code === 'Digit0' && !e.repeat && this.running && !this.gunsmith.open) this.reviveTarget();
       if (e.code === 'KeyT' && !e.repeat) {
+        if (this.gunsmith.open) this.gunsmith.toggle(false);
         const open = !this.tuning.open;
         this.tuning.toggle(open);
         if (open) document.exitPointerLock?.();
@@ -126,37 +144,128 @@ class Game {
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, CFG.graphics.pixelRatioMax));
       this.resize();
     }
-    if (key && key.startsWith('weapon.magazineSize')) this.weapon.ammo = Math.min(this.weapon.ammo, CFG.weapon.magazineSize);
+    if (key && (key.startsWith('weapon.magazineSize') || key.includes('.magazineSize'))) this.weapon.ammo = Math.min(this.weapon.ammo, this.weapon.st.magazineSize + 1);
+  }
+
+  // 武器切换 / 改装后：重建枪模
+  onWeaponChanged() {
+    if (this.gunsmith && this.gunsmith.open) return;
+    this.viewmodel.setRig(this.weapon.id, this.weapon.cur.att);
+  }
+
+  // 世界 + 人形靶 + 脱落肢体，取最近的命中
+  raycastAll(o, d, maxT) {
+    let hit = this.world.raycast(o, d, maxT);
+    const lim = hit ? hit.t : maxT;
+    const th = this.targets.raycast(o, d, lim);
+    if (th) hit = th;
+    const dh = this.fx.debris.raycastTagged(o, d, hit ? hit.t : maxT);
+    if (dh) hit = dh;
+    return hit;
+  }
+
+  reviveTarget() {
+    this.camera.getWorldDirection(this._fwd);
+    const d = this.targets.reviveAt(this.camera.position, this._fwd);
+    if (d) { this.hud.killFeed(`${d.name} 已复活`, 'rv'); this.hud.showTarget(); this.audio.confirm('revive'); }
+  }
+
+  onTargetEvent(type, { target, armor, part }) {
+    if (type === 'armorBroken') { this.hud.killFeed(`击碎 ${target.name} 的${armor.label}`, 'ab'); this.audio.confirm('armorBreak'); }
+    else if (type === 'partBroken') this.hud.killFeed(`${target.name} · ${part.label}被打断`, 'pb');
+    else if (type === 'kill') { this.stats.kills++; this.hud.killFeed(`击杀 ${target.name}`, 'kl'); }
+    else if (type === 'destroyed') this.hud.killFeed(`${target.name} 被彻底破坏`, 'ds');
   }
 
   addTrauma(x) { this.trauma = Math.min(1, this.trauma + x); }
 
   // —— 命中与破坏 ——
-  onProjectileHit(hit, dir) {
-    const E = CFG.explosion;
+  onProjectileHit(hit, dir, shot) {
+    if (shot.explosive) return this._explosiveHit(hit, dir, shot);
+    return this._bulletHit(hit, dir, shot);
+  }
+
+  // 人形靶 / 脱落肢体被直接命中（子弹和机炮共用）
+  _bodyHit(hit, dir, shot) {
+    if (hit.debris) {
+      const broke = this.targets.damageLimbDebris(hit.debris, shot.damage * 0.8, hit.point);
+      this.fx.bodyHit(hit.point, hit.normal, hit.debris.tag.color, false, 0.7);
+      this.hud.damage(hit.point, shot.damage * 0.8, 'limb');
+      this.hud.hit(broke ? 'armor' : 'body');
+      this.audio.bodyHit(hit.point, false, false);
+      this.hud.showTarget();
+      return;
+    }
+    const r = this.targets.applyHit(hit, shot, dir);
+    this.stats.bodyHits++;
+    this.fx.bodyHit(hit.point, hit.normal, hit.part.color, !!hit.armor, shot.explosive ? 1.5 : 1);
+    this.audio.bodyHit(hit.point, !!hit.armor, r.blocked);
+    const kind = r.killed ? 'kill' : hit.part.cat === 'head' && !r.blocked ? 'head' : r.blocked ? 'armor' : 'body';
+    this.hud.hit(kind);
+    this.hud.damage(hit.point, r.dmg, (hit.part.cat === 'head' ? 'head' : '') + (r.blocked ? ' blocked' : '') + (r.armor && !r.blocked ? ' pen' : ''));
+    this.audio.hitmarker();
+    if (kind === 'head' || kind === 'kill') this.audio.confirm(kind);
+    this.hud.showTarget();
+  }
+
+  _bulletHit(hit, dir, shot) {
+    this.stats.bulletHits++;
+    const n = hit.normal;
+    const p = hit.point.clone().addScaledVector(dir, -0.03);
+    if (hit.target || hit.debris) { this._bodyHit(hit, dir, shot); return; }
+    // 小当量弹着点：火花/碎屑、小坑、对单个块的伤害（远小于机炮）
+    this.fx.explosionVisual(p, n, shot.impactFx);
+    this.fx.materialBurst(hit.mat, p, n, 0.35);
+    this.fx.decal(p, n, 0.12 + shot.craterRadius * 0.15);
+    this.fx.debris.impulse(p, 0.6, 1.5);
+    if (hit.terrain) {
+      const c = this.world.terrain.carve(p, shot.craterRadius);
+      if (c.removed > 0) this.fx.chunks(c.mat, p, p.clone().addScaledVector(dir, 0.3), 2, 0.5, 'medium');
+    } else if (hit.col && hit.col.kind === 'brick') {
+      const destroyed = this.world.damageBrick(hit.col, shot.brickDamage, p);
+      if (destroyed) {
+        const detached = this.world.updateConnectivity();
+        if (detached.length) this.onBricksDetached(detached, p);
+      }
+    }
+    this.audio.material(hit.mat, p, 0.35);
+  }
+
+  _explosiveHit(hit, dir, shot) {
+    const E = CFG.explosion, T = CFG.targets;
     const p = hit.point.clone().addScaledVector(dir, -0.06);
     const n = hit.normal;
     const nv = new THREE.Vector3(n[0], n[1], n[2]);
     this.stats.explosions++;
-    this.fx.explosionVisual(p, n);
+    this.fx.explosionVisual(p, n, shot.impactFx);
+    const onBody = !!(hit.target || hit.debris);
+    if (onBody) this._bodyHit(hit, dir, shot); // 直接命中：先按子弹结算一次（穿甲/插板），再算爆炸溅射
     const isBrick = hit.col && hit.col.kind === 'brick';
     // 先推动已有碎片，再生成本次爆炸的新碎片（避免新碎片被重复加速）
     this.fx.debris.impulse(p, E.radius * 1.6, E.impulse);
     const res = this.world.applyExplosion(p, hit.col);
+    // 人形靶的爆炸伤害：生命 / 结构 / 每块插板分别结算
+    const tr = this.targets.applyExplosion(p, T.explosionRadius);
+    this.targets.explodeLimbDebris(p, T.explosionRadius * 0.8);
+    if (tr.length && !onBody) {
+      for (const r of tr) this.hud.damage(r.target.center.clone().setY(r.target.pos.y + 1.6), r.dmg, 'splash');
+      this.hud.hit(tr.some((r) => r.killed) ? 'kill' : 'body');
+      this.hud.showTarget();
+    }
     // 地形挖坑：任何贴近地面的爆炸都会挖（打墙根也会把地基炸出坑）
-    const crater = this.world.terrain.carve(p, CFG.terrain.craterRadius);
+    const crater = this.world.terrain.carve(p, shot.craterRadius ?? CFG.terrain.craterRadius);
     if (crater.removed > 0) {
       this.stats.craters++;
       this.fx.materialBurst(crater.mat, p, n, 1.6);
       const back = p.clone().addScaledVector(nv, -0.8);
       this.fx.chunks(crater.mat, p, back, Math.min(14, 4 + Math.floor(crater.removed / 5)), 1.1, 'medium');
     }
-    if (!hit.terrain) this.fx.materialBurst(hit.mat, p, n, 1);
+    if (!hit.terrain && !onBody) this.fx.materialBurst(hit.mat, p, n, 1);
     // 结构支撑重算：被打断或地基被挖空的部分整体坍塌
     const detached = this.world.updateConnectivity();
     if (detached.length) this.onBricksDetached(detached, p);
     this.audio.explosion(p);
-    this.audio.material(hit.mat, p);
+    if (!onBody) this.audio.material(hit.mat, p);
 
     const eye = this.player.eye;
     const d = eye.distanceTo(p);
@@ -166,7 +275,7 @@ class Game {
     if (E.playerKnockback > 0 && d < kr) this.player.knockback(p, E.playerKnockback * (1 - d / kr));
 
     if (isBrick) {
-      this.hud.hit(res.destroyed > 0);
+      this.hud.hit(res.destroyed > 0 ? 'kill' : 'body');
       this.audio.hitmarker();
     }
   }
@@ -176,10 +285,10 @@ class Game {
     if (name === 'magDrop' && data) {
       // 旧弹匣掉到世界里（枪模空间 ≈ 相机空间）
       this.camera.updateMatrixWorld();
-      const pos = this.camera.localToWorld(data.clone());
+      const pos = this.camera.localToWorld(data.pos.clone());
       const vel = this.player.vel.clone().multiplyScalar(0.8).add(new THREE.Vector3(rand(-0.3, 0.3), -1, rand(-0.3, 0.3)));
       this.fx.debris.spawn({
-        pos, vel, size: new THREE.Vector3(0.075, 0.26, 0.12), color: 0x4a525c, bounce: 0.25, friction: 0.7,
+        pos, vel, size: data.size ? data.size.clone() : new THREE.Vector3(0.075, 0.26, 0.12), color: data.color ?? 0x4a525c, bounce: 0.25, friction: 0.7,
         tier: 'large', life: CFG.debris.largeLife, spin: 6,
       });
       this.stats.magsDropped++;
@@ -216,6 +325,7 @@ class Game {
   // —— 主循环 ——
   frame() {
     const dt = Math.min(0.05, this.clock.getDelta());
+    if (this.gunsmith.open) { this.gunsmith.update(dt); this.renderInspect(); this.input.endFrame(); return; }
     if (this.running) this.update(dt);
     this.render();
     this.input.endFrame();
@@ -258,18 +368,22 @@ class Game {
       }
     }
 
+    this.targets.update(dt);
+    this.targets.pushOut(pl.pos, CFG.player.radius ?? 0.4);
     this.projectiles.update(dt);
     this.world.terrain.flush(); // 重建本帧被挖动的地形分块
     this.fx.update(dt);
     this._updateCamera(dt);
 
-    const W = CFG.weapon;
+    const wp = this.weapon, W = wp.st;
+    // 倍镜：开镜到位后隐藏枪模，显示镜内遮罩
+    this.scoped = W.adsFov < 45 && this.viewmodel.adsW > 0.85 && pl.ads && !wp.reloading;
     this.viewmodel.camera.fov = 60 - this.viewmodel.adsW * 14;
     this.viewmodel.camera.updateProjectionMatrix();
     this.viewmodel.update(dt, {
       speed: pl.horizSpeed(), grounded: pl.grounded, sprint: pl.sprinting && pl.moving, ads: pl.ads,
-      reloadF: this.weapon.reloading ? this.weapon.reloadT / this.weapon.reloadDur : -1,
-      reloadEmpty: this.weapon.reloadEmpty, ammo: this.weapon.ammo,
+      reloadF: wp.reloading ? wp.reloadT / wp.reloadDur : -1,
+      reloadEmpty: wp.reloadEmpty, ammo: wp.ammo, adsTime: W.adsTime, lower: wp.lower, hide: this.scoped,
       dash: pl.dash.active, mouseDX: this.input.mouseDX, mouseDY: this.input.mouseDY,
       bobPhase: pl.bobPhase, firing: pl.firing, landDip: pl.landDip,
     });
@@ -290,18 +404,20 @@ class Game {
     const fs = this.fx.stats();
     this.hud.update(dt, {
       fov: this.camera.fov, spread: this.weapon.spread, ads: pl.ads, sprint: pl.sprinting && pl.moving,
-      firing: pl.firing, ammo: this.weapon.ammo, mag: W.magazineSize, infinite: W.infiniteAmmo,
-      reloading: this.weapon.reloading, reloadP: this.weapon.reloadT / this.weapon.reloadDur,
+      firing: pl.firing, ammo: wp.ammo, mag: W.magazineSize, infinite: W.infiniteAmmo,
+      reloading: wp.reloading, reloadP: wp.reloadT / wp.reloadDur, reloadEmpty: wp.reloadEmpty,
+      weaponId: wp.id, mode: wp.cur.mode, suppressed: W.suppressed, slots: wp.slots, slotIdx: wp.slotIdx,
+      lower: wp.lower, scoped: this.scoped,
       dashCd: pl.dash.cd, dashMax: CFG.dash.cooldown, dashFx: this.dashFx,
       grounded: pl.grounded, speed: pl.horizSpeed(),
       debris: fs.debris, particles: fs.particles, projectiles: this.projectiles.active.length,
-    });
+    }, this.camera, this.targets.lastHit);
   }
 
   _updateCamera(dt) {
     const C = CFG.camera, pl = this.player;
     // FOV：开镜 / 冲刺 / 位移冲击
-    const targetFov = pl.ads && !this.weapon.reloading ? C.adsFov : C.fov + (pl.sprinting && pl.moving ? C.sprintFovAdd : 0);
+    const targetFov = pl.ads && !this.weapon.reloading ? this.weapon.st.adsFov : C.fov + (pl.sprinting && pl.moving ? C.sprintFovAdd : 0);
     this.fovPunch = Math.max(0, this.fovPunch - dt * CFG.dash.fovPunch * 5);
     this.dashFx = pl.dash.active ? 1 : Math.max(0, this.dashFx - dt * 5);
     if (this.baseFov === undefined) this.baseFov = C.fov;
@@ -341,6 +457,15 @@ class Game {
     r.render(this.viewmodel.scene, this.viewmodel.camera);
   }
 
+  // 改装界面：只渲染枪模（深色背景）
+  renderInspect() {
+    const r = this.renderer;
+    r.setClearColor(0x14181e, 1);
+    r.clear();
+    r.render(this.viewmodel.scene, this.viewmodel.camera);
+    r.setClearColor(0x000000, 0);
+  }
+
   // 测试/调试用状态快照
   snapshot() {
     const pl = this.player;
@@ -350,10 +475,10 @@ class Game {
       vel: pl.vel.toArray().map((v) => +v.toFixed(3)),
       speed: +pl.horizSpeed().toFixed(3), grounded: pl.grounded, sprinting: pl.sprinting,
       dash: { active: pl.dash.active, cd: +pl.dash.cd.toFixed(3), lastDistance: +pl.dash.lastDistance.toFixed(3), count: pl.dash.count },
-      ammo: this.weapon.ammo, reloading: this.weapon.reloading, shots: this.weapon.shots,
+      weapon: this.weapon.id, slots: this.weapon.slots.slice(), mode: this.weapon.cur.mode, ammo: this.weapon.ammo, reloading: this.weapon.reloading, shots: this.weapon.shots,
       projectiles: this.projectiles.active.length, fired: this.projectiles.fired,
       recoilPitchDeg: +((pl.recoilPitch) / DEG).toFixed(3), pitchDeg: +(pl.pitch / DEG).toFixed(3),
-      bricksAlive: this.world.aliveBrickCount(), ...this.stats, ...this.fx.stats(), ...this.world.terrain.stats(), fps: this.hud.lastFps,
+      bricksAlive: this.world.aliveBrickCount(), ...this.stats, ...this.fx.stats(), ...this.world.terrain.stats(), ...this.targets.stats(), fps: this.hud.lastFps,
     };
   }
 }

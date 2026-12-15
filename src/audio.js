@@ -94,14 +94,65 @@ export class AudioSys {
     return { out: lp, t, d };
   }
 
-  shot() {
+  // 每把枪独立的枪声；消音器把高频爆裂换成闷响，并大幅降低音量
+  shot(kind = 'hc30', suppressed = false, loud = 1) {
     if (!this.ok) return;
     const t = this.ctx.currentTime, m = this.master;
     const p = 0.94 + Math.random() * 0.12;
-    this._tone(t, 0.2, m, { f0: 150 * p, f1: 40, gain: 0.9 });               // 低频冲击
-    this._noise(t, 0.09, m, { type: 'bandpass', f0: 1900 * p, q: 0.8, gain: 0.8 }); // 爆裂
-    this._noise(t, 0.32, m, { type: 'lowpass', f0: 900, f1: 120, gain: 0.7 });    // 机体
-    this._tone(t + 0.035, 0.03, m, { type: 'square', f0: 2300 * p, gain: 0.04 });   // 机械声
+    if (kind === 'hc30' && !suppressed) {
+      this._tone(t, 0.2, m, { f0: 150 * p, f1: 40, gain: 0.9 });
+      this._noise(t, 0.09, m, { type: 'bandpass', f0: 1900 * p, q: 0.8, gain: 0.8 });
+      this._noise(t, 0.32, m, { type: 'lowpass', f0: 900, f1: 120, gain: 0.7 });
+      this._tone(t + 0.035, 0.03, m, { type: 'square', f0: 2300 * p, gain: 0.04 });
+      return;
+    }
+    const P = {
+      ak: { crack: 1300, thump: 105, body: 0.26, g: 0.8 },
+      ar: { crack: 2300, thump: 135, body: 0.2, g: 0.72 },
+      smg: { crack: 1700, thump: 160, body: 0.14, g: 0.6 },
+      pistol: { crack: 2000, thump: 150, body: 0.16, g: 0.62 },
+      hc30: { crack: 1900, thump: 150, body: 0.3, g: 0.9 },
+    }[kind] || { crack: 1800, thump: 130, body: 0.2, g: 0.7 };
+    const G = P.g * Math.max(0.15, loud);
+    if (suppressed) {
+      this._noise(t, 0.06, m, { type: 'lowpass', f0: 900 * p, gain: 0.55 * G });
+      this._tone(t, 0.07, m, { f0: P.thump * 0.9 * p, f1: 50, gain: 0.35 * G });
+      this._tone(t + 0.018, 0.025, m, { type: 'square', f0: 1900 * p, gain: 0.05 }); // 机械声（消音后更明显）
+      this._noise(t + 0.015, 0.03, m, { type: 'bandpass', f0: 3200, q: 3, gain: 0.12 });
+      return;
+    }
+    this._noise(t, 0.06, m, { type: 'bandpass', f0: P.crack * p, q: 0.9, gain: 0.85 * G });
+    this._tone(t, 0.14, m, { f0: P.thump * p, f1: 42, gain: 0.7 * G });
+    this._noise(t, P.body, m, { type: 'lowpass', f0: 1400, f1: 180, gain: 0.5 * G });
+    this._tone(t + 0.025, 0.02, m, { type: 'square', f0: 2600 * p, gain: 0.03 });
+  }
+
+  weaponSwitch() {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 0.12, this.master, { type: 'bandpass', f0: 900, q: 1.2, gain: 0.25 });
+    this._tone(t + 0.1, 0.04, this.master, { type: 'square', f0: 1200, gain: 0.05 });
+  }
+  modeSwitch() { if (this.ok) this._tone(this.ctx.currentTime, 0.03, this.master, { type: 'square', f0: 2200, gain: 0.06 }); }
+
+  // 命中人形靶：沉闷的布料/填充物声；命中插板：金属声（被挡住时更清脆）
+  bodyHit(pos, armor, blocked) {
+    if (!this.ok) return;
+    const { out, t } = this._at(pos, 0.8);
+    if (armor) {
+      this._tone(t, blocked ? 0.35 : 0.18, out, { type: 'triangle', f0: blocked ? 1650 : 1100, gain: blocked ? 0.2 : 0.12 });
+      this._noise(t, 0.05, out, { type: 'highpass', f0: 3000, gain: 0.25 });
+    }
+    if (!blocked) this._noise(t, 0.08, out, { type: 'lowpass', f0: 500, gain: 0.45 });
+  }
+  // 玩家侧提示音（不受距离影响）
+  confirm(kind) {
+    if (!this.ok) return;
+    const t = this.ctx.currentTime, m = this.master;
+    if (kind === 'head') { this._tone(t, 0.12, m, { type: 'sine', f0: 1850, gain: 0.18 }); this._tone(t + 0.03, 0.1, m, { type: 'sine', f0: 2700, gain: 0.08 }); }
+    else if (kind === 'kill') { this._tone(t, 0.09, m, { type: 'triangle', f0: 880, gain: 0.2 }); this._tone(t + 0.08, 0.14, m, { type: 'triangle', f0: 1320, gain: 0.2 }); }
+    else if (kind === 'armorBreak') { this._noise(t, 0.2, m, { type: 'bandpass', f0: 2600, q: 2, gain: 0.3 }); this._tone(t, 0.18, m, { type: 'triangle', f0: 600, f1: 300, gain: 0.15 }); }
+    else if (kind === 'revive') { this._tone(t, 0.12, m, { type: 'sine', f0: 520, f1: 1040, gain: 0.15 }); }
   }
 
   explosion(pos) {
@@ -112,9 +163,9 @@ export class AudioSys {
     this._noise(t + 0.05, 0.5, out, { type: 'highpass', f0: 2500, gain: 0.15 * Math.max(0.1, 1 - d / 30) });
   }
 
-  material(mat, pos) {
+  material(mat, pos, gain = 0.7) {
     if (!this.ok) return;
-    const { out, t } = this._at(pos, 0.7);
+    const { out, t } = this._at(pos, gain);
     switch (mat) {
       case 'glass':
         for (let i = 0; i < 6; i++) this._tone(t + Math.random() * 0.15, 0.25, out, { type: 'triangle', f0: 2800 + Math.random() * 3500, gain: 0.08 });

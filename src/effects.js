@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
 import { MATERIALS } from './materials.js';
+import { rayAABB } from './collision.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -112,6 +113,7 @@ class ParticleSystem {
 }
 
 // ———————————————————— 刚体碎块 ————————————————————
+const _qi = new THREE.Quaternion(), _lo = new THREE.Vector3(), _ld = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _qd = new THREE.Quaternion();
@@ -144,7 +146,8 @@ class DebrisSystem {
     const limit = Math.min(this.cap, CFG.debris.maxDebris);
     if (this.list.length >= limit || this.free.length === 0) {
       // 回收最旧的非大型碎块（没有则回收最旧的）
-      let idx = this.list.findIndex((d) => d.tier !== 'large');
+      let idx = this.list.findIndex((d) => d.tier !== 'large' && !d.tag);
+      if (idx < 0) idx = this.list.findIndex((d) => !d.tag);
       if (idx < 0) idx = 0;
       const old = this.list.splice(idx, 1)[0];
       this._hide(old.slot);
@@ -161,6 +164,7 @@ class DebrisSystem {
       rg: Math.max(0.025, (o.size.x + o.size.y + o.size.z) / 6), // 与地面接触半径，落稳后趋向真实半高
       bounce: o.bounce ?? 0.2, friction: o.friction ?? 0.7,
       life: 0, max: o.life ?? CFG.debris.mediumLife, sleep: false, still: 0,
+      tag: o.tag || null, // 可被射击的碎块（例如脱落的肢体）：{ kind, hp, ... }
     };
     if (o.quat) d.q.copy(o.quat);
     this.mesh.setColorAt(slot, _col.set(o.color));
@@ -170,6 +174,39 @@ class DebrisSystem {
   }
 
   _hide(slot) { _m.makeScale(0, 0, 0); this.mesh.setMatrixAt(slot, _m); }
+
+  remove(d) {
+    const i = this.list.indexOf(d);
+    if (i < 0) return;
+    this.list.splice(i, 1);
+    this._hide(d.slot);
+    this.free.push(d.slot);
+  }
+
+  // 只检测带 tag 的碎块（有向包围盒）
+  raycastTagged(o, dir, maxT) {
+    let best = maxT, hit = null;
+    for (const d of this.list) {
+      if (!d.tag) continue;
+      const hx = d.size.x / 2, hy = d.size.y / 2, hz = d.size.z / 2;
+      const rr = Math.hypot(hx, hy, hz);
+      const ox = d.p.x - o.x, oy = d.p.y - o.y, oz = d.p.z - o.z;
+      const tc = ox * dir.x + oy * dir.y + oz * dir.z;
+      if (tc < -rr || tc - rr > best) continue;
+      if (ox * ox + oy * oy + oz * oz - tc * tc > rr * rr) continue;
+      _qi.copy(d.q).invert();
+      _lo.set(o.x - d.p.x, o.y - d.p.y, o.z - d.p.z).applyQuaternion(_qi);
+      _ld.copy(dir).applyQuaternion(_qi);
+      const n = [0, 0, 0];
+      const t = rayAABB([_lo.x, _lo.y, _lo.z], [_ld.x, _ld.y, _ld.z], best, { min: [-hx, -hy, -hz], max: [hx, hy, hz] }, n);
+      if (t >= 0 && t < best) {
+        best = t;
+        const nn = new THREE.Vector3(n[0], n[1], n[2]).applyQuaternion(d.q);
+        hit = { t, debris: d, point: new THREE.Vector3(o.x + dir.x * t, o.y + dir.y * t, o.z + dir.z * t), normal: [nn.x, nn.y, nn.z], mat: 'flesh' };
+      }
+    }
+    return hit;
+  }
 
   impulse(center, radius, strength) {
     for (const d of this.list) {
@@ -444,40 +481,61 @@ export class Effects {
     }
   }
 
-  explosionVisual(point, normal) {
+  // s：效果倍率。机炮为 1（全游戏最大），常规枪械 < 0.5
+  explosionVisual(point, normal, s = 1) {
     const n = new THREE.Vector3(normal[0], normal[1], normal[2]);
-    const c = point.clone().addScaledVector(n, 0.15);
+    const c = point.clone().addScaledVector(n, 0.15 * s);
+    const z = Math.pow(s, 0.8);
+    const N = (k) => Math.max(1, Math.round(k * s));
     // 核心闪光
-    this.add.emit({ x: c.x, y: c.y, z: c.z, c0: new THREE.Color(4, 3.4, 2.4), life: 0.09, s0: 3.2, s1: 4.2, a: 1 });
+    this.add.emit({ x: c.x, y: c.y, z: c.z, c0: new THREE.Color(4, 3.4, 2.4), life: 0.09 * (0.6 + 0.4 * s), s0: 3.2 * z, s1: 4.2 * z, a: 1 });
     // 火球
-    for (let i = 0; i < 16; i++) {
-      const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.7).multiplyScalar(rand(1.5, 5));
+    for (let i = 0; i < N(16); i++) {
+      const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.7).multiplyScalar(rand(1.5, 5) * z);
       this.add.emit({
         x: c.x, y: c.y, z: c.z, vx: v.x, vy: v.y, vz: v.z,
         c0: new THREE.Color(3, 1.9, 0.7), c1: new THREE.Color(0.7, 0.15, 0.02),
-        life: rand(0.2, 0.42), s0: rand(0.7, 1.1), s1: rand(1.4, 2.2), a: 0.9, drag: 5, grav: -2,
+        life: rand(0.2, 0.42) * (0.6 + 0.4 * s), s0: rand(0.7, 1.1) * z, s1: rand(1.4, 2.2) * z, a: 0.9, drag: 5, grav: -2,
       });
     }
     // 烟
-    for (let i = 0; i < 12; i++) {
-      const v = new THREE.Vector3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.6).multiplyScalar(rand(0.8, 2.6));
+    for (let i = 0; i < N(12); i++) {
+      const v = new THREE.Vector3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.6).multiplyScalar(rand(0.8, 2.6) * z);
       const g = rand(0.18, 0.3);
       this.norm.emit({
         x: c.x, y: c.y, z: c.z, vx: v.x, vy: v.y, vz: v.z,
         c0: new THREE.Color(g * 0.9, g * 0.85, g * 0.8), c1: new THREE.Color(0.42, 0.41, 0.4),
-        life: rand(1.6, 2.8), s0: rand(0.8, 1.2), s1: rand(2.6, 3.8), a: 0.6, drag: 1.6, grav: -0.7, fadeIn: 0.06,
+        life: rand(1.6, 2.8) * (0.5 + 0.5 * s), s0: rand(0.8, 1.2) * z, s1: rand(2.6, 3.8) * z, a: 0.6, drag: 1.6, grav: -0.7, fadeIn: 0.06,
       });
     }
     // 火花
     const sc0 = new THREE.Color(3, 2.4, 1.3), sc1 = new THREE.Color(1.4, 0.4, 0.05);
-    for (let i = 0; i < 22; i++) {
-      const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.9).normalize().multiplyScalar(rand(8, 22));
+    for (let i = 0; i < Math.max(3, N(22)); i++) {
+      const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 0.9).normalize().multiplyScalar(rand(8, 22) * (0.5 + 0.5 * s));
       this.add.emit({ x: c.x, y: c.y, z: c.z, vx: v.x, vy: v.y, vz: v.z, c0: sc0, c1: sc1, life: rand(0.3, 0.7), s0: 0.08, s1: 0.03, a: 1, grav: 12, drag: 0.8 });
     }
-    this.flashLight(c, 90, 0.18);
+    this.flashLight(c, 90 * s, 0.18 * (0.5 + 0.5 * s));
   }
 
-  muzzleLight(pos) { this.flashLight(pos, 35, 0.05, 0xffc070); }
+  // 命中人形靶：填充物/布料碎屑（不做血浆）；打在插板上则是火花
+  bodyHit(point, normal, color, armor, s = 1) {
+    const n = new THREE.Vector3(normal[0], normal[1], normal[2]);
+    if (armor) {
+      const sc0 = new THREE.Color(2.6, 2.6, 3), sc1 = new THREE.Color(0.6, 0.7, 1.2);
+      for (let i = 0; i < 10 * s; i++) {
+        const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 1).normalize().multiplyScalar(rand(4, 12));
+        this.add.emit({ x: point.x, y: point.y, z: point.z, vx: v.x, vy: v.y, vz: v.z, c0: sc0, c1: sc1, life: rand(0.15, 0.35), s0: 0.05, s1: 0.02, a: 1, grav: 10, drag: 1 });
+      }
+    }
+    const c = new THREE.Color(color);
+    for (let i = 0; i < 7 * s; i++) {
+      const v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().addScaledVector(n, 1.1).normalize().multiplyScalar(rand(1, 4));
+      this.norm.emit({ x: point.x, y: point.y, z: point.z, vx: v.x, vy: v.y, vz: v.z, c0: i % 2 ? c : new THREE.Color(0xd8d2c4), life: rand(0.4, 0.9), s0: 0.06, s1: 0.03, a: 1, grav: 9, drag: 1 });
+    }
+    this.norm.emit({ x: point.x, y: point.y, z: point.z, vx: n.x, vy: n.y + 0.3, vz: n.z, c0: new THREE.Color(0xcfc8b8), life: 0.6, s0: 0.15, s1: 0.5, a: 0.45, drag: 3, fadeIn: 0.04 });
+  }
+
+  muzzleLight(pos, k = 1) { this.flashLight(pos, 35 * k, 0.05, 0xffc070); }
 
   update(dt) {
     this.add.update(dt, this.world.terrain);

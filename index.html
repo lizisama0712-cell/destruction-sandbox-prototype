@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>全场景物理破坏 · 原型 v0.2</title>
+<title>全场景物理破坏 · 原型 v0.3</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #eee; user-select: none; }
@@ -20,6 +20,67 @@
   #hitmarker::before { transform: rotate(45deg); }
   #hitmarker::after { transform: rotate(-45deg); }
   #hitmarker.kill::before, #hitmarker.kill::after { background: linear-gradient(#ff4a2a 0 38%, transparent 38% 62%, #ff4a2a 62%); width: 3px; }
+  #hitmarker.head::before, #hitmarker.head::after { background: linear-gradient(#ffd23a 0 35%, transparent 35% 65%, #ffd23a 65%); }
+  #hitmarker.armor::before, #hitmarker.armor::after { background: linear-gradient(#7ab8ff 0 35%, transparent 35% 65%, #7ab8ff 65%); }
+  #dmgnums { inset: 0; }
+  .dn { position: absolute; left: 0; top: 0; display: none; font-weight: 800; font-size: 17px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+  .dn.head { color: #ffd23a; font-size: 21px; }
+  .dn.blocked { color: #8fb8e8; font-size: 14px; }
+  .dn.pen { color: #ffb070; }
+  .dn.limb { color: #ccc; font-size: 14px; }
+  .dn.splash { color: #ff8a3a; font-size: 20px; }
+  #wslots { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 6px; }
+  .ws { font-size: 12px; padding: 3px 8px; background: #0008; border: 1px solid #fff2; border-radius: 4px; opacity: .6; }
+  .ws b { color: #ffd27a; margin-right: 5px; }
+  .ws.cur { opacity: 1; border-color: #ffd27a; background: #2a2010c0; }
+  #wmode { font-size: 12px; opacity: .6; letter-spacing: 1px; }
+  #scope { inset: 0; display: none; background: radial-gradient(circle at center, transparent 0 31vh, #000 31.4vh); }
+  #scope::before { content: ''; position: absolute; left: 50%; top: 19vh; bottom: 19vh; width: 1px; background: #000c; }
+  #scope::after { content: ''; position: absolute; top: 50%; left: calc(50% - 31vh); right: calc(50% - 31vh); height: 1px; background: #000c; }
+  #tstats { left: 20px; top: 60px; width: 230px; display: none; background: #0d1218d8; border: 1px solid #2c3644; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; }
+  #tstats .tt { font-weight: 700; color: #ffd27a; margin-bottom: 6px; font-size: 14px; }
+  #tstats .tr { display: flex; justify-content: space-between; padding: 1.5px 0; color: #b8c4d2; }
+  #tstats .tr b { color: #fff; font-variant-numeric: tabular-nums; }
+  #tstats .pls { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  #tstats .pl { font-size: 10.5px; padding: 1px 5px; border-radius: 3px; background: #2a4a7a; }
+  #tstats .pl.broken { background: #4a2a2a; color: #c99; text-decoration: line-through; }
+  #tstats .th { margin-top: 6px; font-size: 11px; opacity: .55; }
+  #feed { right: 20px; top: 120px; text-align: right; font-size: 13px; }
+  .fi { margin-bottom: 4px; padding: 3px 8px; background: #0009; border-radius: 4px; display: inline-block; clear: both; float: right; }
+  .fi.kl { color: #ff7a5a; font-weight: 700; } .fi.ab { color: #7ab8ff; } .fi.pb { color: #ffc070; } .fi.ds { color: #ff4a2a; font-weight: 700; } .fi.rv { color: #7fe0a0; }
+
+  #gunsmith { position: fixed; inset: 0; display: none; z-index: 14; pointer-events: none; }
+  #gunsmith .gs-left { position: absolute; left: 20px; top: 20px; width: 230px; pointer-events: auto; }
+  #gunsmith .gs-right { position: absolute; right: 20px; top: 20px; bottom: 20px; width: 400px; overflow-y: auto; pointer-events: auto; background: #12171ef0; border: 1px solid #2c3644; border-radius: 10px; padding: 14px 16px; font-size: 13px; }
+  #gunsmith h2 { margin: 0 0 4px; font-size: 18px; color: #ffd27a; letter-spacing: 1px; }
+  #gs-title { font-size: 20px; font-weight: 700; position: absolute; left: 270px; top: 24px; letter-spacing: 2px; text-shadow: 0 2px 4px #000; }
+  .gs-hint { font-size: 12px; opacity: .6; margin-bottom: 10px; }
+  .gs-w { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 8px 10px; background: #1a212bee; color: #ddd; border: 1px solid #2c3644; border-radius: 6px; cursor: pointer; position: relative; font-family: inherit; }
+  .gs-w b { display: block; font-size: 14px; } .gs-w span { font-size: 11px; opacity: .6; }
+  .gs-w i { position: absolute; right: 8px; top: 8px; font-style: normal; font-size: 11px; color: #ffd27a; }
+  .gs-w.sel { border-color: #ffb040; background: #2c2414ee; }
+  .gs-row { margin: 10px 0 4px; }
+  .gs-sn { display: block; font-weight: 700; color: #9fb0c4; margin-bottom: 4px; }
+  .gs-opts { display: flex; flex-wrap: wrap; gap: 5px; }
+  .gs-o { padding: 5px 10px; background: #1e2631; color: #ddd; border: 1px solid #334050; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 12.5px; }
+  .gs-o small { display: block; font-size: 10px; opacity: .6; }
+  .gs-o:hover { border-color: #6a7a90; }
+  .gs-o.sel { border-color: #ffb040; background: #3a2c14; color: #ffd27a; }
+  .gs-desc { font-size: 11.5px; color: #8fa0b5; margin: 2px 0 4px; }
+  .gs-note { margin: 10px 0; color: #ffb070; font-size: 12.5px; }
+  #gs-stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
+  #gs-stats th { text-align: left; color: #8fa0b5; font-weight: 600; border-bottom: 1px solid #2c3644; padding: 4px 2px; }
+  #gs-stats td { padding: 3px 2px; border-bottom: 1px solid #1e2631; font-variant-numeric: tabular-nums; }
+  #gs-stats tr.info td { color: #9aa6b4; }
+  #gs-stats td.up { color: #6fe08a; font-weight: 700; } #gs-stats td.down { color: #ff7a6a; font-weight: 700; }
+  #gs-close { margin-top: 14px; width: 100%; padding: 9px; font-size: 14px; font-weight: 700; background: linear-gradient(#ffc061, #ff8a1e); color: #1a1206; border: 0; border-radius: 7px; cursor: pointer; }
+  body.gs-open .hud { display: none !important; }
+  #gs-markers { position: fixed; inset: 0; pointer-events: none; z-index: 14; display: none; }
+  .gs-mk { position: absolute; transform: translate(-6px, -6px); font-size: 11.5px; white-space: nowrap; }
+  .gs-mk i { display: inline-block; width: 12px; height: 12px; border: 2px solid #9fb0c4; border-radius: 50%; background: #0008; vertical-align: middle; }
+  .gs-mk span { margin-left: 6px; padding: 1px 6px; background: #000a; border-radius: 3px; color: #c5cfdb; vertical-align: middle; }
+  .gs-mk.on i { border-color: #ffb040; background: #ffb04066; }
+  .gs-mk.hl i { transform: scale(1.5); border-color: #fff; } .gs-mk.hl span { color: #fff; background: #3a2c14; }
 
   #weapon-box { right: 36px; bottom: 30px; text-align: right; }
   #ammo { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -78,8 +139,14 @@
   <div class="dot"></div>
 </div>
 <div id="hitmarker" class="hud"></div>
+<div id="scope" class="hud"></div>
+<div id="dmgnums" class="hud"></div>
+<div id="tstats" class="hud"></div>
+<div id="feed" class="hud"></div>
 <div id="weapon-box" class="hud">
-  <div id="wname">HC-30 重型机炮 · 高爆弹 · 30 发弹匣</div>
+  <div id="wslots"></div>
+  <div id="wname">HC-30 重型机炮</div>
+  <div id="wmode"></div>
   <div><span id="ammo">40</span><span id="ammo-max">/ 40</span></div>
   <div id="reload">换弹中</div>
 </div>
@@ -89,20 +156,24 @@
 </div>
 <div id="status" class="hud">行走</div>
 <div id="fps" class="hud"></div>
-<div id="help" class="hud">WASD 移动 · Shift 冲刺 · Q 位移 · 空格 跳<br>左键 开火 · 右键 开镜 · R 换弹 · F 手电 · T 调参 · Esc 暂停<br>贴墙按空格 / 空中按住 W：攀爬</div>
+<div id="help" class="hud">WASD 移动 · Shift 冲刺 · Q 位移 · 空格 跳<br>左键 开火 · 右键 开镜 · R 换弹 · V 射击模式 · F 手电<br>1~4 / 滚轮 切枪 · B 改装 · 0 复活靶子 · T 调参 · Esc 暂停</div>
 <div id="nolock" class="hud">当前浏览器不支持鼠标锁定，已切换为自由鼠标模式</div>
 
 <div id="overlay">
   <div class="panel">
     <h1>全场景物理破坏 · 原型</h1>
-    <div class="sub">GDD v0.1 · 第二阶段：地形挖掘 / 弹坑 / 隧道 · 全场景可破坏 · 换弹匣动作</div>
+    <div class="sub">GDD v0.1 · 第三阶段：五把武器 + 配件改装 · 人形靶（插板 / 分区伤害 / 模块化身体破坏）</div>
     <div class="keys">
       <div><b>W</b><b>A</b><b>S</b><b>D</b></div><div>移动</div>
       <div><b>Shift</b></div><div>按住冲刺（向前时）</div>
       <div><b>Q</b></div><div>短距离快速位移（约 2 身位，独立冷却；空中可用一次）</div>
       <div><b>空格</b></div><div>跳跃；贴着 1.7 米以内的边缘按空格可攀爬（空中按住 W 也会自动攀爬）</div>
-      <div><b>左键</b></div><div>重型机炮连续射击（可边移动边开火）</div>
-      <div><b>右键</b></div><div>开镜（降低扩散与后坐）</div>
+      <div><b>左键</b></div><div>开火（可边移动边开火）</div>
+      <div><b>右键</b></div><div>开镜（降低扩散与后坐；装倍镜时为镜内视角）</div>
+      <div><b>1</b><b>2</b><b>3</b><b>4</b></div><div>切换武器槽位（也可以用滚轮）</div>
+      <div><b>V</b></div><div>切换全自动 / 半自动</div>
+      <div><b>B</b></div><div>改装界面：选武器、放入槽位、安装配件、对比属性</div>
+      <div><b>0</b></div><div>复活准星指向的人形靶</div>
       <div><b>R</b></div><div>换弹匣（空仓换弹会多一步拉机柄）</div>
       <div><b>F</b></div><div>手电（在地下会自动打开）</div>
       <div><b>T</b></div><div>打开 / 关闭调参面板（所有关键参数实时可调）</div>
@@ -123,6 +194,21 @@
   </header>
   <div id="tuning-body"></div>
 </div>
+
+<div id="gunsmith">
+  <div id="gs-title"></div>
+  <div class="gs-left">
+    <h2>改装台</h2>
+    <div class="gs-hint">选择武器 → 放入槽位 → 选择配件</div>
+    <div id="gs-weapons"></div>
+  </div>
+  <div class="gs-right">
+    <div id="gs-slots"></div>
+    <table id="gs-stats"></table>
+    <button id="gs-close">完成（B）</button>
+  </div>
+</div>
+<div id="gs-markers"></div>
 
 <div id="fatal"></div>
 <script>

@@ -32,6 +32,8 @@ export class Player {
     this.stepIndex = 0;
     this.landDip = 0;
     this.events = []; // 'footstep' | 'land' | 'dashStart' | 'dashEnd' | 'jump'
+    this.speedMul = 1;     // 由当前武器决定（轻武器更快）
+    this.adsSensScale = 1; // 倍镜放大时降低开镜灵敏度
     this._q = [];
   }
 
@@ -43,7 +45,7 @@ export class Player {
     this.events.length = 0;
 
     // —— 视角 ——
-    const sens = P.mouseSensitivity * (this.ads ? P.adsSensitivityMul : 1);
+    const sens = P.mouseSensitivity * (this.ads ? P.adsSensitivityMul * this.adsSensScale : 1);
     this.yaw -= input.mouseDX * sens;
     this.pitch -= input.mouseDY * sens * (P.invertY ? -1 : 1);
     this.pitch = Math.max(-89 * DEG, Math.min(89 * DEG, this.pitch));
@@ -67,6 +69,7 @@ export class Player {
     let speed = this.sprinting ? P.sprintSpeed : this.ads ? P.adsSpeed : P.walkSpeed;
     if (f < 0) speed *= P.backwardMul;
     if (this.firing && !this.sprinting) speed *= P.firingSpeedMul;
+    speed *= this.speedMul;
     this.targetSpeed = speed;
 
     // —— 快速位移 ——

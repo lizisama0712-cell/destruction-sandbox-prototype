@@ -10,6 +10,7 @@ export class Input {
     this.forcedButtons = new Set();
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.wheel = 0;
     this.locked = false;
     this.freeLook = false; // 不支持指针锁定时的退化模式
 
@@ -33,6 +34,7 @@ export class Input {
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
+    addEventListener('wheel', (e) => { if (this.locked || this.freeLook) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('blur', () => { this.keys.clear(); this.buttons.clear(); });
     document.addEventListener('pointerlockchange', () => {
@@ -60,6 +62,7 @@ export class Input {
   hold(code, on = true) { on ? this.forcedKeys.add(code) : this.forcedKeys.delete(code); }
   holdButton(b, on = true) { on ? this.forcedButtons.add(b) : this.forcedButtons.delete(b); }
   tap(code) { this.pressed.add(code); }
+  tapButton(b) { this.buttonsPressed.add(b); }
   look(dx, dy) { this.mouseDX += dx; this.mouseDY += dy; }
 
   endFrame() {
@@ -67,5 +70,6 @@ export class Input {
     this.buttonsPressed.clear();
     this.mouseDX = 0;
     this.mouseDY = 0;
+    this.wheel = 0;
   }
 }

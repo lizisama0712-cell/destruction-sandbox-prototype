@@ -385,6 +385,17 @@ export class World {
     return { destroyed: destroyed.length, damaged };
   }
 
+  // 子弹对单个块的伤害（不溅射）；摧毁返回 true
+  damageBrick(col, dmg, point) {
+    const b = col && col.brick;
+    if (!b || !b.alive || dmg <= 0) return false;
+    b.hp -= dmg;
+    if (b.hp > 0) { b.struct.showDamage(b); return false; }
+    b.struct.destroyBrick(b);
+    if (this.onBrickDestroyed) this.onBrickDestroyed(b, point);
+    return true;
+  }
+
   aliveBrickCount() {
     let n = 0;
     for (const b of this.allBricks) if (b.alive) n++;
