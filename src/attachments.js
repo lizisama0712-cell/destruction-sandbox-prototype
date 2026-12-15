@@ -117,20 +117,29 @@ function buildMuzzle(aid, rig) {
   const small = rig.id === 'pistol' || rig.id === 'smg';
   let len;
   if (aid === 'suppressor') {
-    const R = small ? 0.016 : 0.02;
-    len = small ? 0.13 : 0.17;
-    mesh(cylZ(R, len, 16), M.gunmetal, 0, 0, -len / 2, grp);
-    mesh(cylZ(R + 0.0015, 0.012, 16), M.black, 0, 0, -0.006, grp);
-    mesh(cylZ(R + 0.0015, 0.01, 16), M.black, 0, 0, -len + 0.005, grp);
-    mesh(cylZ(R * 0.35, 0.002, 10), M.dark, 0, 0, -len - 0.001, grp);
+    const R = small ? 0.0165 : 0.0205;
+    len = small ? 0.135 : 0.178;
+    // 主消音筒（金属烤漆）+ 中段菱形滚花防滑套 + 快拆锁环 + 端面导流腔
+    mesh(cylZ(R, len, 18), M.gunmetal, 0, 0, -len / 2, grp);
+    mesh(cylZ(R + 0.0008, len * 0.42, 18), M.grip, 0, 0, -len * 0.52, grp);
+    mesh(cylZ(R + 0.0024, 0.016, 16), M.steel, 0, 0, -0.008, grp);
+    mesh(cylZ(R + 0.0018, 0.012, 16), M.black, 0, 0, -len + 0.006, grp);
+    mesh(cylZ(R * 0.42, 0.004, 12), M.dark, 0, 0, -len - 0.001, grp);
   } else if (aid === 'compensator') {
-    len = 0.055;
-    mesh(cylZ(0.0135, len, 12), M.black, 0, 0, -len / 2, grp);
-    for (let i = 0; i < 3; i++) mesh(bevelBox(0.012, 0.004, 0.008, 0.001), M.dark, 0, 0.0125, -0.012 - i * 0.014, grp);
+    len = 0.058;
+    mesh(cylZ(0.0138, len, 14), M.gunmetal, 0, 0, -len / 2, grp);
+    mesh(cylZ(0.0155, 0.008, 12), M.steel, 0, 0, -0.004, grp); // 锁紧垫环
+    for (let i = 0; i < 3; i++) {
+      mesh(bevelBox(0.013, 0.0045, 0.009, 0.001), M.dark, 0, 0.0128, -0.013 - i * 0.014, grp);
+      for (const sx of [-1, 1]) mesh(bevelBox(0.003, 0.008, 0.008, 0.0006), M.dark, sx * 0.0132, 0.002, -0.013 - i * 0.014, grp);
+    }
+    mesh(cylZ(0.008, 0.004, 10), M.dark, 0, 0, -len - 0.001, grp);
   } else {
-    len = 0.06;
-    mesh(bevelBox(0.034, 0.024, len, 0.004), M.black, 0, 0, -len / 2, grp);
-    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) mesh(bevelBox(0.002, 0.016, 0.009, 0.0005), M.dark, sx * 0.017, 0, -0.012 - i * 0.016, grp);
+    len = 0.064;
+    mesh(cylZ(0.015, 0.012, 12), M.steel, 0, 0, -0.006, grp);
+    mesh(bevelBox(0.036, 0.025, len - 0.006, 0.004), M.gunmetal, 0, 0, -len / 2 - 0.003, grp);
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) mesh(bevelBox(0.004, 0.017, 0.01, 0.0006), M.dark, sx * 0.0178, 0, -0.016 - i * 0.016, grp);
+    mesh(cylZ(0.0085, 0.004, 10), M.dark, 0, 0, -len - 0.001, grp);
   }
   return { grp, len };
 }
@@ -150,33 +159,47 @@ function buildOptic(aid, M, rig) {
   };
   if (aid === 'reddot') {
     const s = isPistol ? 0.72 : 1.0;
-    mesh(bevelBox(0.028 * s, 0.01 * s, 0.042 * s, 0.002), M.black, 0, 0.005 * s, 0, grp);
-    // 圆形镜框（步枪上放大视窗，手枪上保持紧凑）
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0195 * s, 0.0032 * s, 6, 22), M.black);
+    // Aimpoint / RMR 风格：快拆底座 + 锁扣螺丝 + 圆形镜筒 + 侧边电池亮度旋钮 + 顶部调校帽
+    mesh(bevelBox(0.029 * s, 0.01 * s, 0.044 * s, 0.002), M.gunmetal, 0, 0.005 * s, 0, grp);
+    if (!isPistol) mesh(bevelBox(0.006, 0.008, 0.018, 0.001), M.steel, -0.016, 0.005, 0, grp); // 导轨快拆杆
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0195 * s, 0.0034 * s, 8, 24), M.black);
     ring.position.set(0, h, -0.008 * s); grp.add(ring);
-    mesh(bevelBox(0.01 * s, Math.max(0.004, h - 0.01 * s), 0.018 * s, 0.002), M.black, 0, 0.01 * s + Math.max(0.004, h - 0.01 * s) / 2, 0.002, grp);
-    mesh(new THREE.CircleGeometry(0.0182 * s, 22), M.lens, 0, h, -0.007 * s, grp);
+    mesh(bevelBox(0.011 * s, Math.max(0.004, h - 0.01 * s), 0.02 * s, 0.002), M.black, 0, 0.01 * s + Math.max(0.004, h - 0.01 * s) / 2, 0.002, grp);
+    // 右侧亮度电池旋钮 + 顶部风偏盖
+    mesh(new THREE.CylinderGeometry(0.0055 * s, 0.0055 * s, 0.009 * s, 10), M.steel, 0.021 * s, h - 0.004 * s, -0.004 * s, grp, 0, 0, Math.PI / 2);
+    mesh(new THREE.CylinderGeometry(0.0042 * s, 0.0042 * s, 0.006 * s, 10), M.steel, 0, h + 0.022 * s, -0.008 * s, grp);
+    mesh(new THREE.CircleGeometry(0.0182 * s, 24), M.lens, 0, h, -0.007 * s, grp);
     const r = retMat('dot', 0.0085 * s); r.position.set(0, h, -0.006 * s); grp.add(r);
   } else if (aid === 'holo') {
-    mesh(bevelBox(0.04, 0.016, 0.082, 0.003), M.black, 0, 0.008, 0, grp);
-    for (const sx of [-1, 1]) mesh(bevelBox(0.0065, 0.042, 0.056, 0.002), M.black, sx * 0.022, h, -0.008, grp);
-    mesh(bevelBox(0.05, 0.0065, 0.06, 0.002), M.black, 0, h + 0.022, -0.008, grp);
-    mesh(bevelBox(0.018, 0.012, 0.018, 0.002), M.black, 0.024, 0.011, 0.022, grp); // 电池仓按钮
+    // EOTech EXPS3 风格：双层防滚外罩 + 内框 + 电池仓前鼓 + 侧按钮 + 导轨快拆扣
+    mesh(bevelBox(0.042, 0.016, 0.086, 0.003), M.gunmetal, 0, 0.008, 0, grp);
+    mesh(bevelBox(0.036, 0.018, 0.034, 0.003), M.black, 0, 0.016, -0.036, grp); // 前置电池仓鼓包
+    mesh(bevelBox(0.006, 0.01, 0.024, 0.0015), M.steel, -0.022, 0.008, 0.008, grp); // 左侧快拆杆
+    for (const sx of [-1, 1]) {
+      mesh(bevelBox(0.0065, 0.044, 0.058, 0.002), M.gunmetal, sx * 0.023, h, -0.006, grp); // 外层金属防滚罩
+      mesh(bevelBox(0.003, 0.038, 0.05, 0.001), M.black, sx * 0.0195, h, -0.006, grp); // 内层黑框
+    }
+    mesh(bevelBox(0.052, 0.0065, 0.062, 0.002), M.gunmetal, 0, h + 0.023, -0.006, grp);
+    mesh(bevelBox(0.018, 0.013, 0.02, 0.002), M.grip, 0.024, 0.012, 0.022, grp); // 侧边按键模块
     mesh(new THREE.PlaneGeometry(0.038, 0.038), M.lens, 0, h, -0.032, grp);
     const r = retMat('holo', 0.018); r.position.set(0, h, -0.031); grp.add(r);
   } else {
-    // 2.5 倍镜：镜管 + 物镜/目镜 + 镜环 + 调节轮
-    mesh(cylZ(0.0125, 0.12, 14), M.black, 0, h, -0.005, grp);
-    mesh(cylZ(0.019, 0.045, 16, 0.0125), M.black, 0, h, -0.085, grp);
-    mesh(cylZ(0.017, 0.04, 16), M.black, 0, h, 0.072, grp);
-    for (const zz of [-0.04, 0.03]) {
-      mesh(bevelBox(0.02, h - 0.004, 0.012, 0.002), M.black, 0, (h - 0.004) / 2 + 0.002, zz, grp);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0135, 0.0025, 6, 16), M.black);
+    // 2.5 倍镜（LPVO/ACOG 风格）：主镜管 + 防滑变倍环 + 高低/风偏刻度塔轮 + 双螺丝镜环 + 目镜护圈 + 镀膜镜片
+    mesh(cylZ(0.013, 0.125, 16), M.gunmetal, 0, h, -0.005, grp);
+    mesh(cylZ(0.0152, 0.018, 16), M.grip, 0, h, 0.036, grp); // 防滑变倍环
+    mesh(cylZ(0.02, 0.048, 18, 0.013), M.gunmetal, 0, h, -0.088, grp);
+    mesh(cylZ(0.018, 0.044, 18), M.gunmetal, 0, h, 0.072, grp);
+    mesh(cylZ(0.0192, 0.01, 18), M.rubber, 0, h, 0.094, grp); // 目镜防撞橡胶环
+    for (const zz of [-0.042, 0.03]) {
+      mesh(bevelBox(0.022, h - 0.004, 0.014, 0.002), M.black, 0, (h - 0.004) / 2 + 0.002, zz, grp);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0142, 0.0028, 8, 18), M.black);
       ring.position.set(0, h, zz); grp.add(ring);
+      for (const sx of [-1, 1]) mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.008, 6), M.steel, sx * 0.014, h - 0.012, zz, grp, 0, 0, Math.PI / 2);
     }
-    mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 10), M.black, 0, h + 0.017, -0.005, grp);
-    mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 10), M.black, 0.017, h, -0.005, grp, 0, 0, Math.PI / 2);
-    mesh(new THREE.CircleGeometry(0.016, 20), M.lens, 0, h, 0.093, grp);
+    mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.014, 12), M.grip, 0, h + 0.018, -0.005, grp); // 顶部高程塔轮
+    mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.014, 12), M.grip, 0.018, h, -0.005, grp, 0, 0, Math.PI / 2); // 右侧风偏塔轮
+    mesh(new THREE.CircleGeometry(0.0168, 22), M.lens, 0, h, 0.098, grp);
+    mesh(new THREE.CircleGeometry(0.0185, 22), M.lens, 0, h, -0.112, grp, 0, Math.PI, 0);
     const r = retMat('scope', 0.03); r.position.set(0, h, 0.0); grp.add(r);
   }
   return grp;
@@ -184,12 +207,15 @@ function buildOptic(aid, M, rig) {
 
 function buildUnder(aid, M) {
   const grp = new THREE.Group();
-  mesh(bevelBox(0.024, 0.01, 0.04, 0.002), M.black, 0, -0.005, 0, grp);
+  mesh(bevelBox(0.026, 0.011, 0.044, 0.002), M.gunmetal, 0, -0.005, 0, grp);
+  mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 8), M.steel, 0, -0.005, 0, grp, 0, 0, Math.PI / 2); // 导轨锁紧螺杆
   if (aid === 'vgrip') {
-    mesh(new THREE.CylinderGeometry(0.0165, 0.015, 0.09, 12), M.black, 0, -0.055, 0, grp);
-    for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(0.0163, 0.0015, 4, 14), M.dark, 0, -0.03 - i * 0.022, 0, grp, Math.PI / 2);
+    mesh(new THREE.CylinderGeometry(0.0168, 0.0155, 0.092, 14), M.grip, 0, -0.056, 0, grp);
+    mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.012, 14), M.black, 0, -0.098, 0, grp); // 底部防水盖
+    for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(0.0168, 0.0016, 5, 16), M.dark, 0, -0.03 - i * 0.022, 0, grp, Math.PI / 2);
   } else {
-    mesh(profileGeo([[-0.045, 0], [0.03, 0], [0.04, -0.012], [-0.03, -0.036]], 0.024, 0.003), M.black, 0, -0.008, 0, grp);
+    mesh(profileGeo([[-0.048, 0], [0.032, 0], [0.042, -0.013], [-0.032, -0.038]], 0.026, 0.0035), M.grip, 0, -0.008, 0, grp);
+    mesh(bevelBox(0.022, 0.014, 0.01, 0.002), M.black, 0, -0.028, -0.036, grp); // 前端挡指块
   }
   return grp;
 }

@@ -221,22 +221,26 @@ class Game {
     const n = hit.normal;
     const p = hit.point.clone().addScaledVector(dir, -0.03);
     if (hit.target || hit.debris) { this._bodyHit(hit, dir, shot); return; }
-    // 小当量弹着点：火花/碎屑、小坑、对单个块的伤害（远小于机炮）
+    // 常规枪弹着点：小规模火光（< HC-30 一半）+ 明显的材质碎屑、弹坑与墙体局部破坏
     this.fx.explosionVisual(p, n, shot.impactFx);
-    this.fx.materialBurst(hit.mat, p, n, 0.35);
-    this.fx.decal(p, n, 0.12 + shot.craterRadius * 0.15);
-    this.fx.debris.impulse(p, 0.6, 1.5);
+    this.fx.materialBurst(hit.mat, p, n, 0.45 + shot.impactFx * 0.75);
+    this.fx.decal(p, n, 0.14 + shot.craterRadius * 0.24);
+    this.fx.debris.impulse(p, 0.7 + shot.impactFx * 1.4, 2.2 + shot.impactFx * 4.5);
     if (hit.terrain) {
       const c = this.world.terrain.carve(p, shot.craterRadius);
-      if (c.removed > 0) this.fx.chunks(c.mat, p, p.clone().addScaledVector(dir, 0.3), 2, 0.5, 'medium');
+      if (c.removed > 0) {
+        this.stats.craters++;
+        this.fx.chunks(c.mat, p, p.clone().addScaledVector(dir, 0.35), Math.min(6, 2 + Math.floor(c.removed / 4)), 0.65, 'medium');
+      }
     } else if (hit.col && hit.col.kind === 'brick') {
-      const destroyed = this.world.damageBrick(hit.col, shot.brickDamage, p);
+      const destroyed = this.world.damageBrick(hit.col, shot.brickDamage, p, shot.brickSplash);
       if (destroyed) {
         const detached = this.world.updateConnectivity();
         if (detached.length) this.onBricksDetached(detached, p);
+        this.hud.hit('body');
       }
     }
-    this.audio.material(hit.mat, p, 0.35);
+    this.audio.material(hit.mat, p, 0.45 + shot.impactFx * 0.35);
   }
 
   _explosiveHit(hit, dir, shot) {

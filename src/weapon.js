@@ -269,7 +269,7 @@ export class Weapon {
       weapon: this.id, weaponName: GUNS[this.id].name, explosive: W.explosive,
       speed: W.projectileSpeed, gravity: W.projectileGravity, life: W.projectileLife,
       damage: W.damage, penetration: W.penetration, armorDamage: W.armorDamage, headMul: W.headMul, limbMul: W.limbMul,
-      brickDamage: W.brickDamage, craterRadius: W.craterRadius, impactFx: W.impactFx,
+      brickDamage: W.brickDamage, brickSplash: W.brickSplash || 0, craterRadius: W.craterRadius, impactFx: W.impactFx,
     });
 
     // 后坐力：一部分自动回正，一部分需要玩家自己压

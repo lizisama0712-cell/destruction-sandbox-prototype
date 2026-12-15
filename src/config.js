@@ -77,12 +77,12 @@ export const DEFAULT_CONFIG = {
     moveMul: 1.0,            // 移动速度倍率
     drawTime: 0.55,          // 切出耗时
   },
-  // 常规枪械（伤害都远小于机炮；命中火光 < 机炮的一半）。按 T 可调。
+  // 常规枪械（场景破坏火力已强化，但总威力与命中火光仍严格小于 HC-30 机炮的一半）。按 T 可调。
   guns: {
     ak: {
       fireRate: 10, magazineSize: 30, reloadTime: 2.5, tacticalReloadTime: 2.0, chamberRound: true,
       damage: 40, penetration: 4, armorDamage: 1.0, headMul: 2.2, limbMul: 0.6,
-      brickDamage: 14, craterRadius: 0.4, impactFx: 0.35,
+      brickDamage: 48, brickSplash: 0.5, craterRadius: 0.65, impactFx: 0.42,
       projectileSpeed: 420, projectileGravity: 4, projectileLife: 1.5,
       spreadBase: 0.15, spreadMove: 0.9, spreadSprint: 2.2, spreadAir: 2.4, spreadPerShot: 0.12, spreadMax: 2.6, spreadRecovery: 6, adsSpreadMul: 0.25,
       recoilPitch: 0.8, recoilYaw: 0.42, recoilKeep: 0.35, adsRecoilMul: 0.75,
@@ -92,7 +92,7 @@ export const DEFAULT_CONFIG = {
     ar: {
       fireRate: 13, magazineSize: 30, reloadTime: 2.3, tacticalReloadTime: 1.85, chamberRound: true,
       damage: 32, penetration: 3, armorDamage: 1.0, headMul: 2.2, limbMul: 0.65,
-      brickDamage: 11, craterRadius: 0.35, impactFx: 0.28,
+      brickDamage: 38, brickSplash: 0.44, craterRadius: 0.55, impactFx: 0.36,
       projectileSpeed: 460, projectileGravity: 4, projectileLife: 1.5,
       spreadBase: 0.12, spreadMove: 0.75, spreadSprint: 2.0, spreadAir: 2.2, spreadPerShot: 0.09, spreadMax: 2.2, spreadRecovery: 7, adsSpreadMul: 0.22,
       recoilPitch: 0.55, recoilYaw: 0.3, recoilKeep: 0.3, adsRecoilMul: 0.72,
@@ -102,7 +102,7 @@ export const DEFAULT_CONFIG = {
     smg: {
       fireRate: 14, magazineSize: 30, reloadTime: 2.2, tacticalReloadTime: 1.7, chamberRound: true,
       damage: 24, penetration: 2, armorDamage: 0.6, headMul: 1.9, limbMul: 0.7,
-      brickDamage: 6, craterRadius: 0.25, impactFx: 0.2,
+      brickDamage: 24, brickSplash: 0.32, craterRadius: 0.42, impactFx: 0.26,
       projectileSpeed: 330, projectileGravity: 5, projectileLife: 1.2,
       spreadBase: 0.3, spreadMove: 0.5, spreadSprint: 1.2, spreadAir: 1.4, spreadPerShot: 0.08, spreadMax: 2.4, spreadRecovery: 8, adsSpreadMul: 0.4,
       recoilPitch: 0.42, recoilYaw: 0.32, recoilKeep: 0.25, adsRecoilMul: 0.8,
@@ -112,7 +112,7 @@ export const DEFAULT_CONFIG = {
     pistol: {
       fireRate: 6.5, magazineSize: 17, reloadTime: 1.7, tacticalReloadTime: 1.35, chamberRound: true,
       damage: 30, penetration: 2, armorDamage: 0.55, headMul: 2.0, limbMul: 0.7,
-      brickDamage: 7, craterRadius: 0.25, impactFx: 0.18,
+      brickDamage: 28, brickSplash: 0.34, craterRadius: 0.42, impactFx: 0.24,
       projectileSpeed: 300, projectileGravity: 5, projectileLife: 1.2,
       spreadBase: 0.35, spreadMove: 0.6, spreadSprint: 1.3, spreadAir: 1.6, spreadPerShot: 0.35, spreadMax: 2.2, spreadRecovery: 9, adsSpreadMul: 0.45,
       recoilPitch: 1.3, recoilYaw: 0.35, recoilKeep: 0.1, adsRecoilMul: 0.8,
@@ -183,7 +183,7 @@ export const DEFAULT_CONFIG = {
   },
 };
 
-const STORAGE_KEY = 'destruction-proto-config-v4';
+const STORAGE_KEY = 'destruction-proto-config-v5';
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 

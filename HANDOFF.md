@@ -1,10 +1,10 @@
-# 交接文档 · 全场景物理破坏原型（v0.3.1，第三阶段已收尾）
+# 交接文档 · 全场景物理破坏原型（v0.3.3，第三阶段已收尾 + 战地 3/4 级枪模与场景破坏火力升级）
 
 > 写给接手的开发者 / AI 助手。先读本文件，再读 `README.md`（玩法和按键）和 `PROGRESS.md`（每阶段做了什么、实测数据）。
 
 - 仓库：https://github.com/lizisama0712-cell/destruction-sandbox-prototype （公开）
 - 在线试玩：https://lizisama0712-cell.github.io/destruction-sandbox-prototype/ （push 到 `main` 后约 1 分钟 GitHub Pages 自动更新）
-- 最新版本：`v0.3.1`（已修复换弹/音频/位移卡死问题，并完成第三阶段全部收尾与实机回归测试）
+- 最新版本：`v0.3.3`（已修复换弹卡死与输入法抢焦问题、强化常规武器场景破坏火力、将 5 把枪模/12 种配件/双手升级至战地 3/4 质感 PBR 贴图与高精度结构）
 
 ---
 
@@ -39,7 +39,7 @@
     2. `GAME.weapon.instantSlot(i)` 切到要测的武器。
     3. `holdButton(0, true)` 按住开火，再用 `step(...)` 推进若干帧。
     4. 读取 `GAME.targets.list[i].stats` 和 `hp`、`struct`、`armor`。
-- 调参面板保存的数值存在 localStorage `destruction-proto-config-v4`，配件方案存在 `destruction-proto-loadout-v1`，武器槽位存在 `destruction-proto-slots-v1`。调数值时如果发现不生效，先清掉这几项。
+- 调参面板保存的数值存在 localStorage `destruction-proto-config-v5`，配件方案存在 `destruction-proto-loadout-v1`，武器槽位存在 `destruction-proto-slots-v1`。调数值时如果发现不生效，先清掉这几项。
 
 ---
 

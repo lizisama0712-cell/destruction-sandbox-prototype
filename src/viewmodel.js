@@ -90,13 +90,17 @@ export class ViewModel {
   constructor(renderer) {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
-    this.scene.add(new THREE.HemisphereLight(0xe8eeff, 0x50463c, 0.9));
-    const key = new THREE.DirectionalLight(0xfff0dd, 2.0);
-    key.position.set(1, 2, 1.5);
+    // 战地 3/4 风格三点布光（冷天光 + 暖主光 + 边缘金属轮廓高光）
+    this.scene.add(new THREE.HemisphereLight(0xdceaff, 0x453b31, 0.85));
+    const key = new THREE.DirectionalLight(0xfff1dc, 2.35);
+    key.position.set(1.2, 2.2, 1.6);
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0xb8d0ff, 1.2);
-    rim.position.set(-1.5, 0.5, -1);
+    const rim = new THREE.DirectionalLight(0x9fc4ff, 1.55);
+    rim.position.set(-1.6, 0.7, -1.1);
     this.scene.add(rim);
+    const fill = new THREE.DirectionalLight(0xffdfc0, 0.45);
+    fill.position.set(0.3, -1.2, 1.2);
+    this.scene.add(fill);
     if (renderer) this._envMap(renderer);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 3, 2);
     this.scene.add(this.flashLight);
@@ -159,28 +163,38 @@ export class ViewModel {
       return m;
     };
     const bb = (w, h, d, mat, x, y, z, parent, rx, ry, rz, b) => add(bevelBox(w, h, d, b), mat, x, y, z, parent, rx, ry, rz);
-    // 右手（握把）
+    // 右手（战术手套 + 碳纤维护指壳 + 腕部魔术贴束带 + 迷彩作战服长袖）
     const rh = this.rh = new THREE.Group();
-    bb(0.062, 0.095, 0.08, M.glove, 0.012, 0, 0.01, rh, 0, 0, 0, 0.012);
-    for (let i = 0; i < 3; i++) bb(0.07, 0.024, 0.03, M.knuckle, 0.0, 0.03 - i * 0.027, -0.04, rh, 0, 0, 0, 0.008);
+    bb(0.062, 0.095, 0.082, M.glove, 0.012, 0, 0.01, rh, 0, 0, 0, 0.012);
+    bb(0.05, 0.028, 0.022, M.knuckle, 0.028, 0.028, 0.008, rh, 0, 0, 0, 0.006); // 手背碳纤维硬护壳
+    for (let i = 0; i < 3; i++) {
+      bb(0.072, 0.023, 0.032, M.glove, 0.0, 0.03 - i * 0.027, -0.04, rh, 0, 0, 0, 0.008);
+      bb(0.014, 0.016, 0.014, M.knuckle, 0.034, 0.03 - i * 0.027, -0.032, rh, 0, 0, 0, 0.004); // 指节护块
+    }
     bb(0.022, 0.05, 0.022, M.glove, -0.03, 0.05, 0.0, rh, 0, 0, -0.4, 0.008);
     const ra = new THREE.Group();
     ra.position.set(0.02, -0.03, 0.05);
     rh.add(ra);
     ra.lookAt(0.25, -0.45, 0.55);
-    bb(0.082, 0.082, 0.42, M.sleeve, 0, 0, 0.23, ra, 0, 0, 0, 0.02);
-    bb(0.088, 0.088, 0.05, M.cuff, 0, 0, 0.03, ra, 0, 0, 0, 0.01);
-    // 左手（可动画）
+    bb(0.086, 0.086, 0.42, M.sleeve, 0, 0, 0.24, ra, 0, 0, 0, 0.022);
+    bb(0.092, 0.092, 0.052, M.cuff, 0, 0, 0.042, ra, 0, 0, 0, 0.012); // 袖口折边
+    bb(0.076, 0.076, 0.024, M.knuckle, 0, 0, 0.004, ra, 0, 0, 0, 0.006); // 腕部魔术贴束带
+    // 左手（可动画：分指战术手套 + 硬壳护指 + 迷彩长袖）
     const lh = this.lh = new THREE.Group();
-    bb(0.05, 0.085, 0.085, M.glove, -0.012, 0, 0.0, lh, 0, 0, 0, 0.012);
-    for (let i = 0; i < 3; i++) bb(0.026, 0.024, 0.07, M.knuckle, 0.022, 0.03 - i * 0.027, -0.005, lh, 0, 0, 0, 0.008);
-    bb(0.02, 0.045, 0.02, M.glove, 0.01, 0.045, 0.03, lh, 0.4, 0, 0, 0.007);
+    bb(0.05, 0.086, 0.086, M.glove, -0.012, 0, 0.0, lh, 0, 0, 0, 0.012);
+    bb(0.022, 0.032, 0.056, M.knuckle, -0.032, 0.012, -0.005, lh, 0, 0, 0, 0.006); // 左手背碳纤维护壳
+    for (let i = 0; i < 3; i++) {
+      bb(0.026, 0.023, 0.072, M.glove, 0.022, 0.03 - i * 0.027, -0.005, lh, 0, 0, 0, 0.008);
+      bb(0.014, 0.016, 0.018, M.knuckle, 0.018, 0.03 - i * 0.027, 0.026, lh, 0, 0, 0, 0.004);
+    }
+    bb(0.02, 0.046, 0.022, M.glove, 0.01, 0.046, 0.03, lh, 0.4, 0, 0, 0.007);
     const la = new THREE.Group();
     la.position.set(-0.02, -0.03, 0.04);
     lh.add(la);
     la.lookAt(-0.2, -0.32, 0.4);
-    bb(0.078, 0.078, 0.46, M.sleeve, 0, 0, 0.25, la, 0, 0, 0, 0.02);
-    bb(0.084, 0.084, 0.05, M.cuff, 0, 0, 0.03, la, 0, 0, 0, 0.01);
+    bb(0.082, 0.082, 0.46, M.sleeve, 0, 0, 0.255, la, 0, 0, 0, 0.022);
+    bb(0.088, 0.088, 0.052, M.cuff, 0, 0, 0.042, la, 0, 0, 0, 0.012);
+    bb(0.072, 0.072, 0.024, M.knuckle, 0, 0, 0.004, la, 0, 0, 0, 0.006);
   }
 
   // 换上一把枪（或同一把枪换了配件）
@@ -250,11 +264,17 @@ export class ViewModel {
   _drawAmmo(n, reloading) {
     const s = this.rig.ammoScreen;
     const g = s.canvas.getContext('2d');
-    g.fillStyle = '#0a0f0c'; g.fillRect(0, 0, 128, 64);
-    g.fillStyle = reloading ? '#ffb347' : n <= 6 ? '#ff5a3a' : '#7dffb0';
-    g.font = 'bold 46px Consolas, monospace';
+    g.fillStyle = '#070d0a'; g.fillRect(0, 0, 128, 64);
+    g.strokeStyle = '#1f3a2e'; g.lineWidth = 3; g.strokeRect(2, 2, 124, 60);
+    const col = reloading ? '#ffb347' : n <= 6 ? '#ff5a3a' : '#7dffb0';
+    g.fillStyle = col;
+    g.font = 'bold 40px Consolas, monospace';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(reloading ? '--' : String(n).padStart(2, '0'), 64, 34);
+    g.fillText(reloading ? 'RLD' : String(n).padStart(2, '0'), 64, 27);
+    // 底部余弹条
+    g.fillStyle = '#162820'; g.fillRect(10, 50, 108, 7);
+    const frac = reloading ? 0.5 : Math.max(0, Math.min(1, n / 30));
+    g.fillStyle = col; g.fillRect(10, 50, Math.round(108 * frac), 7);
     s.tex.needsUpdate = true;
   }
 

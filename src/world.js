@@ -385,15 +385,42 @@ export class World {
     return { destroyed: destroyed.length, damaged };
   }
 
-  // 子弹对单个块的伤害（不溅射）；摧毁返回 true
-  damageBrick(col, dmg, point) {
-    const b = col && col.brick;
-    if (!b || !b.alive || dmg <= 0) return false;
-    b.hp -= dmg;
-    if (b.hp > 0) { b.struct.showDamage(b); return false; }
-    b.struct.destroyBrick(b);
-    if (this.onBrickDestroyed) this.onBrickDestroyed(b, point);
-    return true;
+  // 子弹对目标砖块及极近邻砖块的冲击破坏（小范围微溅射，远小于 HC-30 爆炸）；返回是否摧毁了任意块
+  damageBrick(col, dmg, point, splashR = 0) {
+    if (dmg <= 0) return false;
+    let anyDestroyed = false;
+    const direct = col && col.brick;
+    if (direct && direct.alive) {
+      direct.hp -= dmg;
+      if (direct.hp > 0) direct.struct.showDamage(direct);
+      else {
+        direct.struct.destroyBrick(direct);
+        if (this.onBrickDestroyed) this.onBrickDestroyed(direct, point);
+        anyDestroyed = true;
+      }
+    }
+    // 紧邻砖块受小幅冲击震裂（脆性玻璃更易连带碎裂），增强常规枪械拆墙与破窗手感
+    if (splashR > 0 && point) {
+      const p = [point.x, point.y, point.z];
+      const list = this.grid.query(p[0] - splashR, p[1] - splashR, p[2] - splashR, p[0] + splashR, p[1] + splashR, p[2] + splashR, []);
+      const broken = [];
+      for (const c of list) {
+        if (c === col || c.kind !== 'brick' || !c.brick.alive) continue;
+        const d = distPointAABB(p, c);
+        if (d > splashR) continue;
+        const b = c.brick;
+        const matFactor = b.struct.mat === 'glass' ? 1.0 : 0.35;
+        b.hp -= dmg * matFactor * (1 - d / splashR);
+        if (b.hp <= 0) broken.push(b);
+        else b.struct.showDamage(b);
+      }
+      for (const b of broken) {
+        b.struct.destroyBrick(b);
+        if (this.onBrickDestroyed) this.onBrickDestroyed(b, point);
+        anyDestroyed = true;
+      }
+    }
+    return anyDestroyed;
   }
 
   aliveBrickCount() {

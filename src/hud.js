@@ -171,6 +171,6 @@ export class HUD {
     st.push(s.sprint ? '冲刺' : s.ads ? '开镜' : '行走');
     if (!s.grounded) st.push('空中');
     this.status.textContent = `${st.join(' · ')}   ${s.speed.toFixed(1)} m/s${s.imeWarn ? '   [检测到中文输入法，建议切回英文避免按空格跳出]' : ''}`;
-    this.fps.textContent = `v0.3.2 · ${this.lastFps} FPS · 碎块 ${s.debris} · 粒子 ${s.particles} · 弹丸 ${s.projectiles}`;
+    this.fps.textContent = `v0.3.3 · ${this.lastFps} FPS · 碎块 ${s.debris} · 粒子 ${s.particles} · 弹丸 ${s.projectiles}`;
   }
 }
