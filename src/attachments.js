@@ -19,8 +19,8 @@ export const ATTACHMENTS = {
     slot: 'muzzle', name: '制退器', desc: '强力压制水平晃动、略降上跳，枪声和枪口焰更大',
     mods: { recoilYaw: -0.3, recoilPitch: -0.08, loudness: 0.25, fireShake: 0.1 }, flashMul: 1.45,
   },
-  reddot: { slot: 'optic', name: '红点瞄具', desc: '视野开阔，开镜几乎不变慢', mods: { adsTime: 0.02 }, adsFov: 60, height: 0.026, eye: 0.24, len: 0.04 },
-  holo: { slot: 'optic', name: '全息瞄具', desc: '大视窗、略有放大', mods: { adsTime: 0.04 }, adsFov: 57, height: 0.032, eye: 0.25, len: 0.075 },
+  reddot: { slot: 'optic', name: '红点瞄具', desc: '视野开阔，开镜几乎不变慢', mods: { adsTime: 0.02 }, adsFov: 60, height: 0.031, eye: 0.19, len: 0.048, pistolHeight: 0.023, pistolEye: 0.27 },
+  holo: { slot: 'optic', name: '全息瞄具', desc: '大视窗、略有放大', mods: { adsTime: 0.04 }, adsFov: 57, height: 0.038, eye: 0.2, len: 0.082 },
   scope: {
     slot: 'optic', name: '2.5 倍镜', desc: '中距离放大，开镜明显变慢、移动略慢',
     mods: { adsTime: 0.16, moveMul: -0.03, adsSpreadMul: -0.15 }, adsFov: 34, height: 0.04, eye: 0.15, len: 0.2,
@@ -135,10 +135,11 @@ function buildMuzzle(aid, rig) {
   return { grp, len };
 }
 
-function buildOptic(aid, M) {
+function buildOptic(aid, M, rig) {
   const grp = new THREE.Group();
   const a = ATTACHMENTS[aid];
-  const h = a.height;
+  const isPistol = rig && rig.id === 'pistol';
+  const h = isPistol && a.pistolHeight ? a.pistolHeight : a.height;
   const retMat = (kind, size) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
       map: reticleTex(kind), transparent: true, depthWrite: false, toneMapped: false,
@@ -148,20 +149,21 @@ function buildOptic(aid, M) {
     return m;
   };
   if (aid === 'reddot') {
-    mesh(bevelBox(0.024, 0.01, 0.036, 0.002), M.black, 0, 0.005, 0, grp);
-    // 圆形镜框
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.003, 6, 20), M.black);
-    ring.position.set(0, h, -0.008); grp.add(ring);
-    mesh(bevelBox(0.008, h - 0.01, 0.016, 0.002), M.black, 0, 0.01 + (h - 0.01) / 2, 0.002, grp);
-    mesh(new THREE.CircleGeometry(0.0135, 20), M.lens, 0, h, -0.007, grp);
-    const r = retMat('dot', 0.006); r.position.set(0, h, -0.006); grp.add(r);
+    const s = isPistol ? 0.72 : 1.0;
+    mesh(bevelBox(0.028 * s, 0.01 * s, 0.042 * s, 0.002), M.black, 0, 0.005 * s, 0, grp);
+    // 圆形镜框（步枪上放大视窗，手枪上保持紧凑）
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0195 * s, 0.0032 * s, 6, 22), M.black);
+    ring.position.set(0, h, -0.008 * s); grp.add(ring);
+    mesh(bevelBox(0.01 * s, Math.max(0.004, h - 0.01 * s), 0.018 * s, 0.002), M.black, 0, 0.01 * s + Math.max(0.004, h - 0.01 * s) / 2, 0.002, grp);
+    mesh(new THREE.CircleGeometry(0.0182 * s, 22), M.lens, 0, h, -0.007 * s, grp);
+    const r = retMat('dot', 0.0085 * s); r.position.set(0, h, -0.006 * s); grp.add(r);
   } else if (aid === 'holo') {
-    mesh(bevelBox(0.032, 0.014, 0.075, 0.003), M.black, 0, 0.007, 0, grp);
-    for (const sx of [-1, 1]) mesh(bevelBox(0.006, 0.034, 0.05, 0.002), M.black, sx * 0.017, h, -0.008, grp);
-    mesh(bevelBox(0.04, 0.006, 0.054, 0.002), M.black, 0, h + 0.018, -0.008, grp);
-    mesh(bevelBox(0.016, 0.01, 0.016, 0.002), M.black, 0.02, 0.01, 0.02, grp); // 电池仓按钮
-    mesh(new THREE.PlaneGeometry(0.028, 0.03), M.lens, 0, h, -0.03, grp);
-    const r = retMat('holo', 0.012); r.position.set(0, h, -0.029); grp.add(r);
+    mesh(bevelBox(0.04, 0.016, 0.082, 0.003), M.black, 0, 0.008, 0, grp);
+    for (const sx of [-1, 1]) mesh(bevelBox(0.0065, 0.042, 0.056, 0.002), M.black, sx * 0.022, h, -0.008, grp);
+    mesh(bevelBox(0.05, 0.0065, 0.06, 0.002), M.black, 0, h + 0.022, -0.008, grp);
+    mesh(bevelBox(0.018, 0.012, 0.018, 0.002), M.black, 0.024, 0.011, 0.022, grp); // 电池仓按钮
+    mesh(new THREE.PlaneGeometry(0.038, 0.038), M.lens, 0, h, -0.032, grp);
+    const r = retMat('holo', 0.018); r.position.set(0, h, -0.031); grp.add(r);
   } else {
     // 2.5 倍镜：镜管 + 物镜/目镜 + 镜环 + 调节轮
     mesh(cylZ(0.0125, 0.12, 14), M.black, 0, h, -0.005, grp);
@@ -194,7 +196,7 @@ function buildUnder(aid, M) {
 
 function buildStock(aid, rig, M) {
   const grp = new THREE.Group();
-  const z0 = rig.id === 'smg' ? 0.15 : rig.id === 'ak' ? 0.12 : 0.22;
+  const z0 = rig.id === 'smg' ? 0.135 : rig.id === 'ak' ? 0.12 : 0.22;
   const y0 = rig.id === 'ak' ? 0.0 : 0.02;
   if (aid === 'heavystock') {
     grp.add(new THREE.Mesh(profileGeo([[z0, y0 + 0.03], [z0 + 0.2, y0 + 0.035], [z0 + 0.215, y0 + 0.02], [z0 + 0.215, y0 - 0.11], [z0 + 0.19, y0 - 0.115], [z0 + 0.08, y0 - 0.06], [z0, y0 - 0.035]], 0.05, 0.005), M.poly));
@@ -229,25 +231,28 @@ export function applyAttachments(rig, att) {
   // 瞄具
   if (att.optic && rig.rail) {
     const a = ATTACHMENTS[att.optic];
+    const isPistol = rig.id === 'pistol';
+    const optH = isPistol && a.pistolHeight ? a.pistolHeight : a.height;
+    const optEye = isPistol && a.pistolEye ? a.pistolEye : a.eye;
     const parent = rig.optParent || rig.group;
     const R = rig.rail;
-    const grp = buildOptic(att.optic, M);
+    const grp = buildOptic(att.optic, M, rig);
     let lift = 0;
     if (R.mount === 'side' || R.mount === 'claw') {
-      // AK 侧挂座 / MP5 爪式座：额外一个底座把瞄具抬高
+      // AK 左侧燕尾槽挂座 / MP5 爪式座：额外一个底座把瞄具抬高
       lift = 0.018;
       const mt = new THREE.Mesh(bevelBox(0.028, lift, 0.07, 0.003), M.black);
       mt.position.set(0, R.y + lift / 2, R.z);
       parent.add(mt);
       if (R.mount === 'side') {
-        const arm = new THREE.Mesh(bevelBox(0.006, 0.04, 0.05, 0.002), M.black);
-        arm.position.set(0.027, R.y - 0.005, R.z);
+        const arm = new THREE.Mesh(bevelBox(0.006, 0.042, 0.05, 0.002), M.black);
+        arm.position.set(-0.027, R.y - 0.005, R.z);
         parent.add(arm);
       }
     }
     grp.position.set(0, R.y + lift, R.z);
     parent.add(grp);
-    rig.sight = { y: R.y + lift + a.height, z: R.z + (att.optic === 'scope' ? 0.06 : 0.0), eye: a.eye };
+    rig.sight = { y: R.y + lift + optH, z: R.z + (att.optic === 'scope' ? 0.06 : 0.0), eye: optEye };
     if (rig.buis) for (const b of rig.buis) b.scale.y = 0.25; // 折倒机械瞄具
   }
   // 下挂握把：左手改握在握把上
@@ -267,7 +272,9 @@ export function applyAttachments(rig, att) {
     rig.magDebris = { ...rig.magDebris, size: [rig.magDebris.size[0], rig.magDebris.size[1] * k, rig.magDebris.size[2]] };
   } else if (att.mag === 'fastmag') {
     const tab = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 5, 12, Math.PI), gunMats().accent);
-    tab.position.set(0, -rig.magLen - 0.008, 0);
+    const ez = rig.magEnd ? rig.magEnd[0] : 0;
+    const ey = rig.magEnd ? rig.magEnd[1] : -rig.magLen;
+    tab.position.set(0, ey - 0.01, ez);
     tab.rotation.set(0, Math.PI / 2, Math.PI);
     rig.mag.add(tab);
   }

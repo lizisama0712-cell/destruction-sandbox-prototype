@@ -133,13 +133,17 @@ export class Terrain {
 
   // —— 射线（步进 + 二分）——
   raycast(o, dir, maxT) {
+    if (!Number.isFinite(maxT) || maxT <= 0) return null;
     let t = 0;
     let s = this.sample(o.x, o.y, o.z);
+    if (!Number.isFinite(s)) return null;
     if (s > 0) return this._hit(o, dir, 0);
-    while (t < maxT) {
+    for (let iter = 0; iter < 512 && t < maxT; iter++) {
       const step = Math.min(1.0, Math.max(0.12, -s * 0.5));
       const nt = Math.min(maxT, t + step);
+      if (!Number.isFinite(nt) || nt <= t) break;
       s = this.sample(o.x + dir.x * nt, o.y + dir.y * nt, o.z + dir.z * nt);
+      if (!Number.isFinite(s)) break;
       if (s > 0) {
         let a = t, b = nt;
         for (let it = 0; it < 7; it++) {

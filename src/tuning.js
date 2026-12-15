@@ -22,7 +22,8 @@ export class TuningPanel {
     this.body = document.getElementById('tuning-body');
     this.onChange = onChange;
     this.open = false;
-    document.getElementById('tuning-close').onclick = () => this.toggle(false);
+    this.onClose = null;
+    document.getElementById('tuning-close').onclick = () => { this.toggle(false); this.onClose?.(); };
     document.getElementById('tuning-save').onclick = () => { saveConfig(); this._flash('已保存到浏览器'); };
     document.getElementById('tuning-reset').onclick = () => { resetConfig(); this.build(); this.onChange(); this._flash('已恢复默认'); };
     document.getElementById('tuning-copy').onclick = async () => {

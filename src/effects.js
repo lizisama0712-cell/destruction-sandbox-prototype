@@ -86,7 +86,7 @@ class ParticleSystem {
     let i = 0;
     while (i < this.n) {
       this.life[i] += dt;
-      if (this.life[i] >= this.max[i]) { this.n--; if (i !== this.n) this._copy(i, this.n); continue; }
+      if (this.max[i] <= 0 || this.life[i] >= this.max[i]) { this.n--; if (i !== this.n) this._copy(i, this.n); continue; }
       const i3 = i * 3;
       const dr = Math.max(0, 1 - this.drag[i] * dt);
       this.v[i3] *= dr; this.v[i3 + 1] = this.v[i3 + 1] * dr - this.grav[i] * dt; this.v[i3 + 2] *= dr;
@@ -143,8 +143,8 @@ class DebrisSystem {
   }
 
   spawn(o) {
-    const limit = Math.min(this.cap, CFG.debris.maxDebris);
-    if (this.list.length >= limit || this.free.length === 0) {
+    const limit = Math.max(1, Math.min(this.cap, Math.floor(CFG.debris.maxDebris || 1)));
+    if ((this.list.length >= limit || this.free.length === 0) && this.list.length > 0) {
       // 回收最旧的非大型碎块（没有则回收最旧的）
       let idx = this.list.findIndex((d) => d.tier !== 'large' && !d.tag);
       if (idx < 0) idx = this.list.findIndex((d) => !d.tag);
@@ -153,6 +153,7 @@ class DebrisSystem {
       this._hide(old.slot);
       this.free.push(old.slot);
     }
+    if (this.free.length === 0) return null;
     const slot = this.free.pop();
     const d = {
       slot, tier: o.tier || 'medium',

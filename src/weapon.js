@@ -178,7 +178,7 @@ export class Weapon {
     this.reloading = true;
     this.reloadT = 0;
     this.reloadEmpty = this.ammo <= 0;
-    this.reloadDur = this.reloadEmpty ? W.reloadTime : W.tacticalReloadTime;
+    this.reloadDur = Math.max(0.1, this.reloadEmpty ? W.reloadTime : W.tacticalReloadTime);
   }
 
   update(dt, input, player) {
@@ -240,7 +240,7 @@ export class Weapon {
     let guard = 0;
     while (trigger && canFire && this.cooldown <= 0 && guard++ < (semi ? 1 : 4)) {
       this.fire(player, W);
-      this.cooldown += 1 / W.fireRate;
+      this.cooldown += 1 / Math.max(0.1, W.fireRate);
       if (!W.infiniteAmmo && this.ammo <= 0) break;
     }
     if ((semi ? input.btn(0) : trigger) && canFire) player.firing = true;

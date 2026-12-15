@@ -26,9 +26,11 @@ export class AudioSys {
   get ok() { return this.ctx && this.ctx.state === 'running'; }
 
   setListener(pos, fwd) {
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)
+      || !Number.isFinite(fwd.x) || !Number.isFinite(fwd.y) || !Number.isFinite(fwd.z)) return;
     this.listenerPos = { x: pos.x, y: pos.y, z: pos.z };
     if (!this.ctx) return;
-    this.master.gain.value = CFG.audio.masterVolume;
+    this.master.gain.value = Math.max(0, Number.isFinite(CFG.audio.masterVolume) ? CFG.audio.masterVolume : 0.7);
     const L = this.ctx.listener;
     if (L.positionX) {
       const t = this.ctx.currentTime;
@@ -41,56 +43,94 @@ export class AudioSys {
     }
   }
 
+  _releaseBus(bus) {
+    if (!bus || bus.disposed) return;
+    bus.refs--;
+    if (bus.refs <= 0) {
+      bus.disposed = true;
+      for (const n of bus.nodes) { try { n.disconnect(); } catch { /* 忽略 */ } }
+    }
+  }
+
   _noise(t, dur, out, { type = 'lowpass', f0 = 1000, f1 = null, q = 0.7, gain = 1, attack = 0.002 } = {}) {
+    if (!Number.isFinite(t) || !Number.isFinite(dur)) return;
     const ctx = this.ctx;
+    const t0 = Math.max(ctx.currentTime, t);
+    const atk = Math.max(0.001, Number.isFinite(attack) ? attack : 0.002);
+    const d = Math.max(atk + 0.005, dur);
+    const gPeak = Math.max(0.0002, Number.isFinite(gain) ? gain : 0.0002);
+    const freq0 = Math.max(20, Math.min(20000, Number.isFinite(f0) ? f0 : 1000));
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     src.playbackRate.value = 0.9 + Math.random() * 0.2;
     const f = ctx.createBiquadFilter();
-    f.type = type; f.Q.value = q;
-    f.frequency.setValueAtTime(f0, t);
-    if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    f.type = type; f.Q.value = Math.max(0.001, Number.isFinite(q) ? q : 0.7);
+    f.frequency.setValueAtTime(freq0, t0);
+    if (f1 != null && Number.isFinite(f1)) f.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(20000, f1)), t0 + d);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gPeak, t0 + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
     src.connect(f).connect(g).connect(out);
-    src.start(t, Math.random() * 1.5);
-    src.stop(t + dur + 0.05);
+    const bus = out._bus;
+    if (bus) bus.refs++;
+    src.onended = () => {
+      try { src.disconnect(); f.disconnect(); g.disconnect(); } catch { /* 忽略 */ }
+      this._releaseBus(bus);
+    };
+    src.start(t0, Math.random() * 1.5);
+    src.stop(t0 + d + 0.05);
   }
 
   _tone(t, dur, out, { type = 'sine', f0 = 100, f1 = null, gain = 0.5, attack = 0.003 } = {}) {
+    if (!Number.isFinite(t) || !Number.isFinite(dur)) return;
     const ctx = this.ctx;
+    const t0 = Math.max(ctx.currentTime, t);
+    const atk = Math.max(0.001, Number.isFinite(attack) ? attack : 0.003);
+    const d = Math.max(atk + 0.005, dur);
+    const gPeak = Math.max(0.0002, Number.isFinite(gain) ? gain : 0.0002);
+    const freq0 = Math.max(20, Math.min(20000, Number.isFinite(f0) ? f0 : 100));
     const o = ctx.createOscillator();
     o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.frequency.setValueAtTime(freq0, t0);
+    if (f1 != null && Number.isFinite(f1)) o.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(20000, f1)), t0 + d);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gPeak, t0 + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
     o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + dur + 0.05);
+    const bus = out._bus;
+    if (bus) bus.refs++;
+    o.onended = () => {
+      try { o.disconnect(); g.disconnect(); } catch { /* 忽略 */ }
+      this._releaseBus(bus);
+    };
+    o.start(t0);
+    o.stop(t0 + d + 0.05);
   }
 
-  // 在世界坐标处发声：返回 { out, t }，out 已接好距离衰减/低通/声像
+  // 在世界坐标处发声：返回 { out, t }，out 已接好距离衰减/低通/声像，播放完毕自动断开避免节点泄漏
   _at(pos, baseGain = 1) {
     const ctx = this.ctx;
     const L = this.listenerPos;
-    const d = Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z);
-    const t = ctx.currentTime + d / CFG.audio.speedOfSound;
+    const px = Number.isFinite(pos?.x) ? pos.x : L.x;
+    const py = Number.isFinite(pos?.y) ? pos.y : L.y;
+    const pz = Number.isFinite(pos?.z) ? pos.z : L.z;
+    const d = Math.hypot(px - L.x, py - L.y, pz - L.z);
+    const speed = Math.max(10, Number.isFinite(CFG.audio.speedOfSound) ? CFG.audio.speedOfSound : 343);
+    const t = ctx.currentTime + Math.min(2, d / speed);
     const pan = ctx.createPanner();
     pan.panningModel = 'equalpower';
     pan.rolloffFactor = 0;
-    if (pan.positionX) { pan.positionX.value = pos.x; pan.positionY.value = pos.y; pan.positionZ.value = pos.z; }
-    else pan.setPosition(pos.x, pos.y, pos.z);
+    if (pan.positionX) { pan.positionX.value = px; pan.positionY.value = py; pan.positionZ.value = pz; }
+    else pan.setPosition(px, py, pz);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = Math.max(300, 16000 / (1 + d * 0.12));
     const g = ctx.createGain();
-    g.gain.value = baseGain / (1 + d * 0.09);
+    g.gain.value = Math.max(0, baseGain) / (1 + d * 0.09);
     lp.connect(g).connect(pan).connect(this.master);
+    lp._bus = { refs: 0, disposed: false, nodes: [lp, g, pan] };
     return { out: lp, t, d };
   }
 

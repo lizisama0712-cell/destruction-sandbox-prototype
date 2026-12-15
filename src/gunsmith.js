@@ -37,7 +37,8 @@ export class Gunsmith {
     this.viewId = 'ar';
     this.hoverSlot = null;
     this.markers = $('gs-markers');
-    $('gs-close').onclick = () => this.toggle(false);
+    this.onClose = null;
+    $('gs-close').onclick = () => { this.toggle(false); this.onClose?.(); };
     this.el.addEventListener('mousedown', (e) => e.stopPropagation());
   }
 
@@ -110,9 +111,36 @@ export class Gunsmith {
   // 每帧：摆放展示模型 + 更新模型上的安装位置标记
   update(dt) {
     const vm = this.game.viewmodel;
-    // 枪放在左侧武器列表与右侧配件面板之间的空白区域
-    const x0 = 260, x1 = Math.max(x0 + 200, innerWidth - 440);
-    vm.updateInspect(dt, innerWidth / innerHeight, { fov: 40, frac: (x1 - x0) * 0.82 / innerWidth, cx: (x0 + x1) / innerWidth - 1 });
+    const W = Math.max(1, innerWidth), H = Math.max(1, innerHeight);
+    // 根据左右面板的实际占位动态计算无遮挡 3D 展示区域（兼容宽屏与 < 900px 小窗口）
+    const leftEl = this.el.querySelector('.gs-left');
+    const rightEl = this.el.querySelector('.gs-right');
+    let x0 = 20, x1 = W - 20, y0 = 60, y1 = H - 20;
+    if (W < 760) {
+      // 窄窗口：上半区专门展示 3D 枪模，下半区放面板
+      const topPanelY = Math.min(
+        leftEl ? leftEl.getBoundingClientRect().top : H * 0.45,
+        rightEl ? rightEl.getBoundingClientRect().top : H * 0.45,
+      );
+      y1 = Math.max(y0 + 120, topPanelY - 12);
+    } else {
+      const lRect = leftEl ? leftEl.getBoundingClientRect() : null;
+      const rRect = rightEl ? rightEl.getBoundingClientRect() : null;
+      x0 = (lRect ? lRect.right : 250) + 16;
+      x1 = (rRect ? rRect.left : W - 420) - 16;
+      if (x1 - x0 < 140) { x0 = W * 0.24; x1 = W * 0.62; }
+    }
+    const availW = Math.max(120, x1 - x0);
+    const availH = Math.max(120, y1 - y0);
+    const cx = ((x0 + x1) / W) - 1;
+    const cy = 1 - ((y0 + y1) / H);
+    vm.updateInspect(dt, W / H, {
+      fov: 40,
+      frac: (availW * 0.74) / W,
+      fracH: (availH * 0.7) / H,
+      cx,
+      cy,
+    });
     const def = GUNS[this.viewId], att = this.game.weapon.guns[this.viewId].att;
     const anchors = vm.slotAnchors();
     let html = '';
@@ -120,9 +148,11 @@ export class Gunsmith {
       const p = anchors[slot];
       if (!p) continue;
       const v = p.clone().project(vm.camera);
-      const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight;
+      const x = Math.max(x0 + 8, Math.min(x1 - 14, (v.x * 0.5 + 0.5) * W));
+      const y = Math.max(y0, Math.min(y1 - 18, (-v.y * 0.5 + 0.5) * H));
+      const flip = x > x1 - 95;
       const name = att[slot] ? ATTACHMENTS[att[slot]].name : '空';
-      html += `<div class="gs-mk ${att[slot] ? 'on' : ''} ${this.hoverSlot === slot ? 'hl' : ''}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px"><i></i><span>${SLOT_NAMES[slot]} · ${esc(name)}</span></div>`;
+      html += `<div class="gs-mk ${att[slot] ? 'on' : ''} ${this.hoverSlot === slot ? 'hl' : ''} ${flip ? 'flip' : ''}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px"><i></i><span>${SLOT_NAMES[slot]} · ${esc(name)}</span></div>`;
     }
     if (html !== this._lastMk) { this.markers.innerHTML = html; this._lastMk = html; }
   }

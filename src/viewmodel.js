@@ -187,9 +187,20 @@ export class ViewModel {
   setRig(id, att) {
     if (this.rig) {
       const old = this.rig.group;
+      const sharedMats = new Set(Object.values(gunMats()));
+      sharedMats.add(this.flashMat);
+      sharedMats.add(this.casingMat);
       old.remove(this.rh, this.lh);
       this.root.remove(old);
-      old.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      old.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        for (const m of mats) {
+          if (!sharedMats.has(m)) m.dispose();
+        }
+      });
+      if (this.rig.ammoScreen?.tex) this.rig.ammoScreen.tex.dispose();
+      if (this.casingGeo) this.casingGeo.dispose();
     }
     const r = this.rig = buildRig(id, att);
     this.gun = r.group;
@@ -282,10 +293,11 @@ export class ViewModel {
   }
 
   // 改装界面：把枪摆成侧面展示，返回各配件位置在屏幕上的坐标
-  // o: { fov, frac（枪长占屏幕宽度的比例）, cx（屏幕水平中心，NDC） }
+  // o: { fov, frac（枪长占屏幕宽度的比例）, fracH（枪高占屏幕高度的比例）, cx（屏幕水平中心 NDC）, cy（屏幕垂直中心 NDC） }
   updateInspect(dt, aspect, o = {}) {
     const r = this.rig;
-    const fov = o.fov ?? 40, frac = o.frac ?? 0.6, cx = o.cx ?? 0;
+    const fov = o.fov ?? 40, frac = Math.max(0.18, o.frac ?? 0.6), fracH = Math.max(0.18, o.fracH ?? 0.55);
+    const cx = o.cx ?? 0, cy = o.cy ?? 0.06;
     this.camera.fov = fov;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
@@ -303,14 +315,19 @@ export class ViewModel {
     const size = r.bounds.getSize(new THREE.Vector3());
     const center = r.bounds.getCenter(new THREE.Vector3());
     const L = Math.max(size.z, 0.42);
+    const H = Math.max(size.y, 0.24);
     const tanH = Math.tan(fov / 2 * Math.PI / 180);
-    const d = L / (2 * tanH * aspect * frac);
+    // 同时受可用宽、高约束，避免小窗口或窄屏下枪模溢出重叠
+    const dW = L / (2 * tanH * aspect * frac);
+    const dH = H / (2 * tanH * fracH);
+    const d = Math.max(dW, dH);
     const yaw = -Math.PI / 2 + Math.sin(this.inspectT * 0.5) * 0.18;
     this.root.rotation.set(0.08, yaw, 0);
     this.root.updateMatrix();
     const c = center.clone().applyEuler(this.root.rotation);
-    const visW = 2 * d * tanH * aspect;
-    this.root.position.set(cx * visW / 2 - c.x, -c.y + d * tanH * 0.06, -d - c.z);
+    const visH = 2 * d * tanH;
+    const visW = visH * aspect;
+    this.root.position.set(cx * visW / 2 - c.x, cy * visH / 2 - c.y, -d - c.z);
     this.root.updateMatrixWorld(true);
   }
 
@@ -368,10 +385,12 @@ export class ViewModel {
     const f = reloading ? Math.min(1, s.reloadF) : 1;
     if (reloading) {
       if (f < this.prevF) this.prevF = -1;
-      for (const [ef, name] of clip.events) {
-        if (this.prevF < ef && f >= ef) this._event(name);
-      }
+      // 先推进 prevF 再派发事件，避免回调异常时每帧重复触发同一事件
+      const prev = this.prevF;
       this.prevF = f;
+      for (const [ef, name] of clip.events) {
+        if (prev < ef && f >= ef) this._event(name);
+      }
     } else this.prevF = -1;
     const C = reloading ? clip : this.clipFull;
     const ff = reloading ? f : 1;

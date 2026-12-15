@@ -87,10 +87,10 @@ export class Player {
     }
 
     if (this.dash.active) {
-      // 最后一帧只走剩余时间，保证位移距离精确等于 distance
+      // 最后一帧只走剩余时间，保证位移距离精确等于 distance；dt 为 0 时防止 0/0 产生 NaN
       const use = Math.min(dt, Math.max(0, D.duration - this.dash.t));
       this.dash.t += dt;
-      const k = use / dt;
+      const k = dt > 1e-6 ? use / dt : 0;
       this.vel.x = this.dash.dir.x * this.dash.speed * k;
       this.vel.z = this.dash.dir.z * this.dash.speed * k;
       this.vel.y = 0;
@@ -113,11 +113,12 @@ export class Player {
       this.vel.y -= P.gravity * dt;
     }
 
-    // —— 带碰撞的位移（分段，避免高速穿模）——
+    // —— 带碰撞的位移（分段，避免高速穿模，并防止极端速度造成单帧循环过大）——
+    if (!Number.isFinite(this.vel.x) || !Number.isFinite(this.vel.y) || !Number.isFinite(this.vel.z)) this.vel.set(0, 0, 0);
     const wasGrounded = this.grounded;
     const fallSpeed = this.vel.y;
     const disp = Math.hypot(this.vel.x, this.vel.y, this.vel.z) * dt;
-    const n = Math.max(1, Math.ceil(disp / 0.08));
+    const n = Number.isFinite(disp) ? Math.min(64, Math.max(1, Math.ceil(disp / 0.08))) : 1;
     const sdt = dt / n;
     this.grounded = false;
     let blocked = false;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>全场景物理破坏 · 原型 v0.3</title>
+<title>全场景物理破坏 · 原型 v0.3.1</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #eee; user-select: none; }
@@ -50,10 +50,20 @@
   .fi.kl { color: #ff7a5a; font-weight: 700; } .fi.ab { color: #7ab8ff; } .fi.pb { color: #ffc070; } .fi.ds { color: #ff4a2a; font-weight: 700; } .fi.rv { color: #7fe0a0; }
 
   #gunsmith { position: fixed; inset: 0; display: none; z-index: 14; pointer-events: none; }
-  #gunsmith .gs-left { position: absolute; left: 20px; top: 20px; width: 230px; pointer-events: auto; }
+  #gunsmith .gs-left { position: absolute; left: 20px; top: 20px; bottom: 20px; width: 230px; overflow-y: auto; pointer-events: auto; }
   #gunsmith .gs-right { position: absolute; right: 20px; top: 20px; bottom: 20px; width: 400px; overflow-y: auto; pointer-events: auto; background: #12171ef0; border: 1px solid #2c3644; border-radius: 10px; padding: 14px 16px; font-size: 13px; }
   #gunsmith h2 { margin: 0 0 4px; font-size: 18px; color: #ffd27a; letter-spacing: 1px; }
   #gs-title { font-size: 20px; font-weight: 700; position: absolute; left: 270px; top: 24px; letter-spacing: 2px; text-shadow: 0 2px 4px #000; }
+  @media (max-width: 1080px) {
+    #gunsmith .gs-left { left: 12px; top: 14px; bottom: 14px; width: clamp(150px, 21vw, 210px); }
+    #gunsmith .gs-right { right: 12px; top: 14px; bottom: 14px; width: clamp(250px, 34vw, 360px); padding: 11px 12px; font-size: 12px; }
+    #gs-title { left: calc(clamp(150px, 21vw, 210px) + 26px); top: 16px; font-size: 16px; }
+  }
+  @media (max-width: 759px) {
+    #gs-title { left: 14px; top: 12px; font-size: 15px; }
+    #gunsmith .gs-left { left: 10px; top: 44vh; bottom: 10px; width: calc(40vw - 14px); background: #12171ef0; border: 1px solid #2c3644; border-radius: 10px; padding: 10px; }
+    #gunsmith .gs-right { right: 10px; top: 44vh; bottom: 10px; width: calc(60vw - 16px); padding: 10px 12px; font-size: 12px; }
+  }
   .gs-hint { font-size: 12px; opacity: .6; margin-bottom: 10px; }
   .gs-w { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 8px 10px; background: #1a212bee; color: #ddd; border: 1px solid #2c3644; border-radius: 6px; cursor: pointer; position: relative; font-family: inherit; }
   .gs-w b { display: block; font-size: 14px; } .gs-w span { font-size: 11px; opacity: .6; }
@@ -79,6 +89,8 @@
   .gs-mk { position: absolute; transform: translate(-6px, -6px); font-size: 11.5px; white-space: nowrap; }
   .gs-mk i { display: inline-block; width: 12px; height: 12px; border: 2px solid #9fb0c4; border-radius: 50%; background: #0008; vertical-align: middle; }
   .gs-mk span { margin-left: 6px; padding: 1px 6px; background: #000a; border-radius: 3px; color: #c5cfdb; vertical-align: middle; }
+  .gs-mk.flip { display: inline-flex; flex-direction: row-reverse; align-items: center; transform: translate(calc(-100% + 6px), -6px); }
+  .gs-mk.flip span { margin-left: 0; margin-right: 6px; }
   .gs-mk.on i { border-color: #ffb040; background: #ffb04066; }
   .gs-mk.hl i { transform: scale(1.5); border-color: #fff; } .gs-mk.hl span { color: #fff; background: #3a2c14; }
 

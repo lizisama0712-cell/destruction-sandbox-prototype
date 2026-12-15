@@ -55,7 +55,9 @@ class Game {
     this.weapon = new Weapon(this);
     this.viewmodel.setRig(this.weapon.id, this.weapon.cur.att);
     this.gunsmith = new Gunsmith(this);
+    this.gunsmith.onClose = () => { if (!this.input.freeLook) this.input.requestLock(); };
     this.tuning = new TuningPanel((key) => this.onConfigChange(key));
+    this.tuning.onClose = () => { if (!this.input.freeLook) this.input.requestLock(); };
 
     this.world.onBrickDestroyed = (b, point) => this.onBrickDestroyed(b, point);
 
@@ -287,8 +289,12 @@ class Game {
       this.camera.updateMatrixWorld();
       const pos = this.camera.localToWorld(data.pos.clone());
       const vel = this.player.vel.clone().multiplyScalar(0.8).add(new THREE.Vector3(rand(-0.3, 0.3), -1, rand(-0.3, 0.3)));
+      // 兼容数组 [w, h, d] 与 Vector3，避免调用 Array.clone() 抛异常导致渲染循环中断
+      const sz = Array.isArray(data.size)
+        ? new THREE.Vector3(data.size[0], data.size[1], data.size[2])
+        : (data.size?.clone ? data.size.clone() : new THREE.Vector3(0.075, 0.26, 0.12));
       this.fx.debris.spawn({
-        pos, vel, size: data.size ? data.size.clone() : new THREE.Vector3(0.075, 0.26, 0.12), color: data.color ?? 0x4a525c, bounce: 0.25, friction: 0.7,
+        pos, vel, size: sz, color: data.color ?? 0x4a525c, bounce: 0.25, friction: 0.7,
         tier: 'large', life: CFG.debris.largeLife, spin: 6,
       });
       this.stats.magsDropped++;
@@ -324,11 +330,22 @@ class Game {
 
   // —— 主循环 ——
   frame() {
-    const dt = Math.min(0.05, this.clock.getDelta());
-    if (this.gunsmith.open) { this.gunsmith.update(dt); this.renderInspect(); this.input.endFrame(); return; }
-    if (this.running) this.update(dt);
-    this.render();
-    this.input.endFrame();
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(0.05, Math.max(0, rawDt));
+    try {
+      if (this.gunsmith.open) {
+        this.gunsmith.update(dt);
+        this.renderInspect();
+        return;
+      }
+      if (this.running && dt > 0) this.update(dt);
+      this.render();
+    } catch (e) {
+      // 防止单帧异常让 Three.js 的 WebGLAnimation 永久停止
+      console.error('主循环帧异常:', e);
+    } finally {
+      this.input.endFrame();
+    }
   }
 
   step(n = 1, dt = 1 / 60) { // 测试用：同步推进模拟

@@ -111,7 +111,7 @@ export const DEFAULT_CONFIG = {
     },
     pistol: {
       fireRate: 6.5, magazineSize: 17, reloadTime: 1.7, tacticalReloadTime: 1.35, chamberRound: true,
-      damage: 28, penetration: 2, armorDamage: 0.55, headMul: 2.0, limbMul: 0.7,
+      damage: 30, penetration: 2, armorDamage: 0.55, headMul: 2.0, limbMul: 0.7,
       brickDamage: 7, craterRadius: 0.25, impactFx: 0.18,
       projectileSpeed: 300, projectileGravity: 5, projectileLife: 1.2,
       spreadBase: 0.35, spreadMove: 0.6, spreadSprint: 1.3, spreadAir: 1.6, spreadPerShot: 0.35, spreadMax: 2.2, spreadRecovery: 9, adsSpreadMul: 0.45,
@@ -123,7 +123,7 @@ export const DEFAULT_CONFIG = {
   // 人形靶：三套独立数值 —— 生命值（击杀判定）、身体结构耐久（肢体断裂/彻底破坏）、插板耐久
   targets: {
     health: 100,             // 生命值：归零记一次击杀（靶子不倒，可以继续破坏）
-    bodyDurability: 600,     // 身体累计结构伤害达到此值 → 彻底破坏（HC-30 约 4~5 发，低威力武器约一个弹匣）
+    bodyDurability: 540,     // 身体累计结构伤害达到此值 → 彻底破坏（HC-30 无甲 4 发 / 有甲 5 发，低威力武器约一个弹匣）
     partHp: { head: 110, chest: 170, abdomen: 150, pelvis: 150, armUpper: 80, armLower: 65, legUpper: 100, legLower: 90 },
     chestMul: 1.0,           // 生命伤害的部位倍率（头部/四肢倍率由武器决定）
     stomachMul: 0.9,
@@ -183,7 +183,7 @@ export const DEFAULT_CONFIG = {
   },
 };
 
-const STORAGE_KEY = 'destruction-proto-config-v3';
+const STORAGE_KEY = 'destruction-proto-config-v4';
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 

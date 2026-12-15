@@ -117,7 +117,7 @@ class Builder {
       this.cylZ(o.round, depth * 0.7, M.brass, 0, 0.004, depth * 0.05, { seg: 8, p: grp });
       this.add(new THREE.ConeGeometry(o.round * 0.9, depth * 0.3, 8), o.roundTip || M.copper, 0, 0.004, -depth * 0.45, -Math.PI / 2, 0, 0, grp);
     }
-    return { grp, len: Math.hypot(end[0], end[1]) };
+    return { grp, len: Math.hypot(end[0], end[1]), end };
   }
 }
 
@@ -260,8 +260,8 @@ function buildAK() {
   B.cylZ(0.0105, 0.44, M.steel, 0, 0, -0.46);
   B.box(0.03, 0.075, 0.035, M.gunmetal, 0, 0.022, -0.515);
   B.box(0.026, 0.05, 0.035, M.gunmetal, 0, 0.012, -0.6);
-  for (const sx of [-1, 1]) B.box(0.004, 0.045, 0.012, M.gunmetal, sx * 0.011, 0.055, -0.6, { b: 0.001 });
-  B.cylY(0.0018, 0.04, M.steel, 0, 0.055, -0.6, { seg: 6 });
+  for (const sx of [-1, 1]) B.box(0.004, 0.042, 0.012, M.gunmetal, sx * 0.011, 0.052, -0.6, { b: 0.001 });
+  B.cylY(0.0018, 0.036, M.steel, 0, 0.051, -0.6, { seg: 6 });
   B.cylZ(0.0135, 0.045, M.steel, 0, 0, -0.68);
   B.box(0.026, 0.012, 0.03, M.steel, 0, -0.012, -0.697, { rx: 0.5, b: 0.002 });
   // 抛壳窗 + 枪机框 + 右侧拉机柄（随射击往复）
@@ -290,7 +290,7 @@ function buildAK() {
   B.box(0.04, 0.02, 0.07, M.gunmetal, 0, -0.04, -0.03, { b: 0.002 }); // 弹匣井口
   g.add(mm.grp);
   Object.assign(r, {
-    mag: mm.grp, magPos: [0, -0.035, -0.03], magLen: mm.len, magHand: [-0.035, -0.11, -0.02],
+    mag: mm.grp, magPos: [0, -0.035, -0.03], magLen: mm.len, magEnd: mm.end, magHand: [-0.035, -0.11, -0.02],
     magDebris: { size: [0.03, 0.24, 0.08], color: 0x93421d },
     boltFire: 0.035, chargeTravel: 0.1,
     muzzle: new THREE.Object3D(), flashScale: 0.55,
@@ -299,8 +299,8 @@ function buildAK() {
     under: { y: -0.036, z: -0.37 },
     base: [0.165, -0.185, -0.36],
     H0: [-0.035, -0.03, -0.35], CH: [0.05, 0.03, -0.1], CHB: [0.05, 0.03, 0.0],
-    reloadPose: { R: [0.2, 0.25, -0.45], P: [-0.08, 0.11, -0.04] },
-    chargePose: { R: [0.12, 0.28, 0.45], P: [-0.04, 0.0, 0.0] },
+    reloadPose: { R: [0.18, 0.24, -0.42], P: [-0.07, 0.145, -0.08] },
+    chargePose: { R: [0.12, 0.28, 0.45], P: [-0.04, 0.07, -0.04] },
     grip: { pos: [0.004, -0.088, 0.105], rx: -0.42 },
     casing: { r: 0.0055, l: 0.039, pos: [0.03, 0.02, -0.04], speed: 1.2 },
   });
@@ -338,23 +338,25 @@ function buildAR() {
   for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) B.box(0.003, 0.009, 0.035, M.dark, sx * 0.0318, 0.018, -0.2 - i * 0.065, { b: 0.0008 });
   for (let i = 0; i < 4; i++) B.box(0.009, 0.003, 0.035, M.dark, 0, -0.0145, -0.23 - i * 0.07, { b: 0.0008 });
   B.rail(0.39, 0.045, -0.335, M.black);
-  // 枪管 + 鸟笼消焰器
+  // 枪管 + 鸟笼消焰器（放入独立 Group，装消音器/补偿器时整体隐藏）
   B.cylZ(0.0095, 0.1, M.steel, 0, 0.018, -0.58);
-  const fh = B.cylZ(0.011, 0.05, M.black, 0, 0.018, -0.655);
-  for (let i = 0; i < 4; i++) B.box(0.004, 0.003, 0.03, M.dark, Math.cos(i * Math.PI / 2) * 0.0105, 0.018 + Math.sin(i * Math.PI / 2) * 0.0105, -0.66, { b: 0.0005 });
+  const fh = new THREE.Group();
+  B.cylZ(0.011, 0.05, M.black, 0, 0.018, -0.655, { p: fh });
+  for (let i = 0; i < 4; i++) B.box(0.004, 0.003, 0.03, M.dark, Math.cos(i * Math.PI / 2) * 0.0105, 0.018 + Math.sin(i * Math.PI / 2) * 0.0105, -0.66, { b: 0.0005, p: fh });
+  g.add(fh);
   r.flashHider = fh;
-  // 折叠机械瞄具（装光学瞄具后自动折倒）
+  // 折叠机械瞄具（后照门改为环形觇孔，装光学瞄具后自动折倒）
   const rear = new THREE.Group(); rear.position.set(0, 0.058, 0.1);
   B.box(0.022, 0.008, 0.025, M.black, 0, 0.003, 0, { b: 0.001, p: rear });
-  const ra = B.box(0.02, 0.03, 0.004, M.black, 0, 0.02, 0, { b: 0.001, p: rear });
+  for (const sx of [-1, 1]) B.box(0.0035, 0.026, 0.008, M.black, sx * 0.01, 0.018, 0, { b: 0.0008, p: rear });
+  B.add(new THREE.TorusGeometry(0.0075, 0.002, 6, 16), M.black, 0, 0.028, 0, 0, 0, 0, rear);
   g.add(rear);
   const front = new THREE.Group(); front.position.set(0, 0.058, -0.5);
   B.box(0.02, 0.008, 0.02, M.black, 0, 0.003, 0, { b: 0.001, p: front });
-  B.box(0.016, 0.026, 0.006, M.black, 0, 0.018, 0, { b: 0.001, p: front });
-  B.box(0.003, 0.01, 0.003, M.black, 0, 0.034, 0, { b: 0.0005, p: front });
+  for (const sx of [-1, 1]) B.box(0.003, 0.024, 0.008, M.black, sx * 0.009, 0.019, 0, { b: 0.0008, p: front });
+  B.box(0.0024, 0.012, 0.003, M.black, 0, 0.022, 0, { b: 0.0004, p: front });
   g.add(front);
   r.buis = [rear, front];
-  void ra;
   // 缓冲管 + CTR 伸缩枪托（沙色）
   B.cylZ(0.016, 0.22, M.black, 0, 0.02, 0.24);
   r.stock = new THREE.Group();
@@ -371,17 +373,17 @@ function buildAR() {
   for (let i = 0; i < 3; i++) B.box(0.028, 0.003, 0.05, M.dark, 0, -0.1 - i * 0.012, 0.0 - i * 0.0015, { rx: 0.1, b: 0.0005, p: mm.grp });
   g.add(mm.grp);
   Object.assign(r, {
-    mag: mm.grp, magPos: [0, -0.05, -0.04], magLen: mm.len, magHand: [-0.035, -0.1, 0.0],
+    mag: mm.grp, magPos: [0, -0.05, -0.04], magLen: mm.len, magEnd: mm.end, magHand: [-0.035, -0.1, 0.0],
     magDebris: { size: [0.026, 0.2, 0.065], color: 0x262728 },
     boltFire: 0.03, chargeTravel: 0.07,
     muzzle: new THREE.Object3D(), flashScale: 0.45,
-    sight: { y: 0.0855, z: 0.1, eye: 0.29 },
+    sight: { y: 0.086, z: 0.1, eye: 0.27 },
     rail: { y: 0.058, z: -0.02 },
     under: { y: -0.016, z: -0.4 },
     base: [0.15, -0.18, -0.36],
     H0: [-0.03, -0.012, -0.4], CH: [0.0, 0.05, 0.135], CHB: [0.0, 0.05, 0.205],
-    reloadPose: { R: [0.2, 0.25, -0.45], P: [-0.08, 0.1, -0.04] },
-    chargePose: { R: [0.3, -0.12, 0.08], P: [-0.02, -0.03, 0.05] },
+    reloadPose: { R: [0.18, 0.24, -0.42], P: [-0.07, 0.135, -0.07] },
+    chargePose: { R: [0.22, -0.16, 0.12], P: [-0.02, 0.08, -0.12] },
     grip: { pos: [0.006, -0.09, 0.112], rx: -0.42 },
     casing: { r: 0.0048, l: 0.045, pos: [0.03, 0.022, 0.02], speed: 1.1 },
   });
@@ -415,9 +417,10 @@ function buildSMG() {
   B.box(0.02, 0.04, 0.02, M.black, 0, 0.045, -0.36, { b: 0.002 });
   B.add(new THREE.TorusGeometry(0.0135, 0.0028, 6, 16), M.black, 0, 0.068, -0.36);
   B.box(0.002, 0.012, 0.002, M.black, 0, 0.061, -0.36, { b: 0.0004 });
-  // 鼓形照门
-  B.box(0.024, 0.02, 0.03, M.black, 0, 0.05, 0.11, { b: 0.002 });
-  B.add(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 12), M.gunmetal, 0, 0.068, 0.11, 0, 0, Math.PI / 2);
+  // 鼓形照门（中间开孔便于机瞄透过看前方环形准星罩）
+  B.box(0.024, 0.014, 0.028, M.black, 0, 0.05, 0.11, { b: 0.002 });
+  for (const sx of [-1, 1]) B.box(0.005, 0.018, 0.02, M.gunmetal, sx * 0.0095, 0.065, 0.11, { b: 0.0015 });
+  B.add(new THREE.TorusGeometry(0.0075, 0.0022, 6, 16), M.gunmetal, 0, 0.068, 0.11);
   // 抛壳窗 + 枪机
   B.box(0.002, 0.018, 0.05, M.dark, 0.0255, 0.02, -0.03, { b: 0.0005 });
   r.bolt = B.box(0.003, 0.012, 0.04, M.steel, 0.0255, 0.02, -0.03, { b: 0.0008 });
@@ -442,16 +445,16 @@ function buildSMG() {
   B.box(0.052, 0.112, 0.01, M.rubber, 0, -0.012, 0.356, { b: 0.003, p: r.stock });
   g.add(r.stock);
   Object.assign(r, {
-    mag: mm.grp, magPos: [0, -0.045, -0.05], magLen: mm.len, magHand: [-0.03, -0.09, -0.02],
+    mag: mm.grp, magPos: [0, -0.045, -0.05], magLen: mm.len, magEnd: mm.end, magHand: [-0.03, -0.09, -0.02],
     magDebris: { size: [0.022, 0.19, 0.04], color: 0x1a1b1d },
     boltFire: 0.03, chargeTravel: 0.09,
     muzzle: new THREE.Object3D(), flashScale: 0.38,
-    sight: { y: 0.068, z: 0.11, eye: 0.28 },
+    sight: { y: 0.068, z: 0.11, eye: 0.26 },
     rail: { y: 0.046, z: -0.005, mount: 'claw' },
     base: [0.14, -0.175, -0.33],
     H0: [-0.03, -0.02, -0.25], CH: [-0.036, 0.055, -0.31], CHB: [-0.036, 0.055, -0.22],
-    reloadPose: { R: [0.2, 0.25, -0.45], P: [-0.07, 0.1, -0.03] },
-    chargePose: { R: [0.12, -0.32, -0.35], P: [0.02, -0.02, 0.0] },
+    reloadPose: { R: [0.18, 0.24, -0.42], P: [-0.06, 0.135, -0.06] },
+    chargePose: { R: [0.12, -0.32, -0.32], P: [0.03, 0.04, -0.03] },
     grip: { pos: [0.005, -0.083, 0.115], rx: -0.42 },
     casing: { r: 0.0045, l: 0.02, pos: [0.03, 0.022, -0.03], speed: 0.9 },
   });
@@ -493,18 +496,17 @@ function buildPistol() {
     magDebris: { size: [0.022, 0.11, 0.032], color: 0x1a1b1d },
     bolt: slide, boltFire: 0.028, chargeTravel: 0.042, slideLock: true, handle: null,
     muzzle: new THREE.Object3D(), flashScale: 0.32,
-    sight: { y: 0.0605, z: 0.068, eye: 0.33 },
+    sight: { y: 0.059, z: 0.068, eye: 0.31 },
     rail: { y: 0.052, z: 0.02, mount: 'slide' }, optParent: slide,
     base: [0.11, -0.15, -0.33],
     H0: [-0.03, -0.05, 0.03], CH: [0.0, 0.06, 0.06], CHB: [0.0, 0.06, 0.1],
-    reloadPose: { R: [0.25, 0.22, -0.4], P: [-0.05, 0.07, 0.03] },
-    chargePose: { R: [0.18, -0.25, -0.3], P: [0.0, 0.0, 0.02] },
+    reloadPose: { R: [0.22, 0.22, -0.38], P: [-0.05, 0.095, -0.02] },
+    chargePose: { R: [0.16, -0.24, -0.28], P: [-0.01, 0.06, -0.05] },
     grip: { pos: [0.004, -0.045, 0.045], rx: -0.3 },
     casing: { r: 0.0045, l: 0.019, pos: [0.015, 0.05, -0.02], speed: 0.8 },
   });
   r.muzzle.position.set(0, 0.035, -0.11);
   slide.add(r.muzzle); // 枪口跟着套筒（视觉上差别极小，但挂消音器时更合理）
-  r.muzzle.position.set(0, 0.035, -0.11);
   return r;
 }
 
