@@ -1,0 +1,16 @@
+{
+  "name": "destruction-prototype",
+  "version": "0.1.0",
+  "description": "全场景物理破坏游戏 第一阶段原型",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.mjs --open"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

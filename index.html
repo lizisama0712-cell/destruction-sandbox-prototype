@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全场景物理破坏 · 原型 v0.2</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #eee; user-select: none; }
+  #game canvas { display: block; }
+  .hud { position: fixed; pointer-events: none; text-shadow: 0 1px 2px #000a; }
+
+  #crosshair { left: 50%; top: 50%; width: 0; height: 0; }
+  #crosshair .ch { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #crosshair .t, #crosshair .b { width: 2px; height: 10px; left: 0; top: 0; }
+  #crosshair .l, #crosshair .r { width: 10px; height: 2px; left: 0; top: 0; }
+  #crosshair .dot { position: absolute; width: 3px; height: 3px; left: -1px; top: -1px; background: #ff5a3a; border-radius: 50%; }
+  #hitmarker { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; opacity: 0; }
+  #hitmarker::before, #hitmarker::after { content: ''; position: absolute; left: 14px; top: -2px; width: 2px; height: 34px; background: linear-gradient(#fff 0 35%, transparent 35% 65%, #fff 65%); }
+  #hitmarker::before { transform: rotate(45deg); }
+  #hitmarker::after { transform: rotate(-45deg); }
+  #hitmarker.kill::before, #hitmarker.kill::after { background: linear-gradient(#ff4a2a 0 38%, transparent 38% 62%, #ff4a2a 62%); width: 3px; }
+
+  #weapon-box { right: 36px; bottom: 30px; text-align: right; }
+  #ammo { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #ammo.low { color: #ff6a4a; }
+  #ammo-max { font-size: 20px; opacity: .7; margin-left: 6px; }
+  #wname { font-size: 13px; letter-spacing: 2px; opacity: .75; }
+  #reload { font-size: 15px; color: #ffd27a; display: none; margin-top: 4px; }
+
+  #dash-box { left: 50%; bottom: 46px; transform: translateX(-50%); width: 220px; text-align: center; }
+  #dash-bar { height: 5px; background: #ffffff30; border-radius: 3px; overflow: hidden; }
+  #dash-fill { height: 100%; width: 100%; background: #9aa4ad; }
+  #dash-fill.ready { background: #5fd3ff; box-shadow: 0 0 8px #5fd3ff; }
+  #dash-label { font-size: 12px; margin-top: 5px; opacity: .85; letter-spacing: 1px; }
+
+  #status { left: 30px; bottom: 30px; font-size: 14px; opacity: .9; }
+  #fps { left: 12px; top: 10px; font-size: 12px; opacity: .65; font-family: Consolas, monospace; }
+  #help { right: 14px; top: 10px; font-size: 12px; opacity: .6; text-align: right; line-height: 1.6; }
+  #speedlines { inset: 0; opacity: 0; background:
+      radial-gradient(ellipse at center, transparent 45%, rgba(120,200,255,.18) 70%, rgba(200,235,255,.45) 100%),
+      repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 4deg, rgba(255,255,255,.10) 4deg 5deg); }
+  #nolock { left: 50%; top: 14px; transform: translateX(-50%); background: #a33a; padding: 6px 12px; border-radius: 6px; font-size: 13px; display: none; }
+
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #1a2230e0, #0a0d12f2); z-index: 10; }
+  .panel { width: min(680px, 92vw); padding: 34px 40px; background: #161c25; border: 1px solid #2c3644; border-radius: 14px; box-shadow: 0 20px 60px #000a; }
+  .panel h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: 2px; }
+  .panel .sub { color: #8fa0b5; font-size: 14px; margin-bottom: 22px; }
+  .keys { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; font-size: 15px; margin-bottom: 26px; }
+  .keys b { display: inline-block; min-width: 26px; padding: 2px 8px; margin-right: 3px; text-align: center; background: #263040; border: 1px solid #3a4658; border-bottom-width: 3px; border-radius: 5px; font-size: 13px; font-weight: 600; }
+  #start-btn { width: 100%; padding: 14px; font-size: 18px; font-weight: 700; letter-spacing: 4px; color: #1a1206; background: linear-gradient(#ffc061, #ff8a1e); border: 0; border-radius: 9px; cursor: pointer; }
+  #start-btn:hover { filter: brightness(1.1); }
+  #fatal { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); background: #400; padding: 16px 22px; border-radius: 8px; display: none; white-space: pre-wrap; z-index: 20; }
+
+  #tuning { position: fixed; right: 12px; top: 12px; bottom: 12px; width: 330px; background: #141a22f2; border: 1px solid #2c3644; border-radius: 10px; display: none; flex-direction: column; z-index: 15; font-size: 13px; }
+  #tuning header { padding: 10px 12px; border-bottom: 1px solid #2c3644; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #tuning header strong { flex: 1; font-size: 14px; }
+  #tuning button { background: #263040; color: #eee; border: 1px solid #3a4658; border-radius: 5px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+  #tuning-msg { width: 100%; color: #7fd; font-size: 12px; min-height: 14px; }
+  #tuning-body { overflow-y: auto; padding: 6px 12px 16px; }
+  #tuning details { margin-top: 8px; }
+  #tuning summary { cursor: pointer; font-weight: 700; color: #ffd27a; padding: 4px 0; }
+  .trow { display: flex; justify-content: space-between; align-items: center; padding: 2px 0 2px 8px; }
+  .trow span { color: #c5cfdb; font-family: Consolas, monospace; font-size: 12px; }
+  .trow input[type=number] { width: 92px; background: #0e131a; color: #fff; border: 1px solid #334; border-radius: 4px; padding: 3px 5px; }
+  .tsub { color: #8fa0b5; margin: 6px 0 2px 4px; font-family: Consolas, monospace; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="speedlines" class="hud"></div>
+<div id="crosshair" class="hud">
+  <div class="ch t"></div><div class="ch r"></div><div class="ch b"></div><div class="ch l"></div>
+  <div class="dot"></div>
+</div>
+<div id="hitmarker" class="hud"></div>
+<div id="weapon-box" class="hud">
+  <div id="wname">HC-30 重型机炮 · 高爆弹 · 30 发弹匣</div>
+  <div><span id="ammo">40</span><span id="ammo-max">/ 40</span></div>
+  <div id="reload">换弹中</div>
+</div>
+<div id="dash-box" class="hud">
+  <div id="dash-bar"><div id="dash-fill" class="ready"></div></div>
+  <div id="dash-label">位移 Q  就绪</div>
+</div>
+<div id="status" class="hud">行走</div>
+<div id="fps" class="hud"></div>
+<div id="help" class="hud">WASD 移动 · Shift 冲刺 · Q 位移 · 空格 跳<br>左键 开火 · 右键 开镜 · R 换弹 · F 手电 · T 调参 · Esc 暂停<br>贴墙按空格 / 空中按住 W：攀爬</div>
+<div id="nolock" class="hud">当前浏览器不支持鼠标锁定，已切换为自由鼠标模式</div>
+
+<div id="overlay">
+  <div class="panel">
+    <h1>全场景物理破坏 · 原型</h1>
+    <div class="sub">GDD v0.1 · 第二阶段：地形挖掘 / 弹坑 / 隧道 · 全场景可破坏 · 换弹匣动作</div>
+    <div class="keys">
+      <div><b>W</b><b>A</b><b>S</b><b>D</b></div><div>移动</div>
+      <div><b>Shift</b></div><div>按住冲刺（向前时）</div>
+      <div><b>Q</b></div><div>短距离快速位移（约 2 身位，独立冷却；空中可用一次）</div>
+      <div><b>空格</b></div><div>跳跃；贴着 1.7 米以内的边缘按空格可攀爬（空中按住 W 也会自动攀爬）</div>
+      <div><b>左键</b></div><div>重型机炮连续射击（可边移动边开火）</div>
+      <div><b>右键</b></div><div>开镜（降低扩散与后坐）</div>
+      <div><b>R</b></div><div>换弹匣（空仓换弹会多一步拉机柄）</div>
+      <div><b>F</b></div><div>手电（在地下会自动打开）</div>
+      <div><b>T</b></div><div>打开 / 关闭调参面板（所有关键参数实时可调）</div>
+      <div><b>Esc</b></div><div>暂停</div>
+    </div>
+    <button id="start-btn">点击开始</button>
+  </div>
+</div>
+
+<div id="tuning">
+  <header>
+    <strong>调参面板</strong>
+    <button id="tuning-save">保存</button>
+    <button id="tuning-reset">恢复默认</button>
+    <button id="tuning-copy">复制 JSON</button>
+    <button id="tuning-close">关闭 (T)</button>
+    <div id="tuning-msg"></div>
+  </header>
+  <div id="tuning-body"></div>
+</div>
+
+<div id="fatal"></div>
+<script>
+  if (location.protocol === 'file:') {
+    addEventListener('DOMContentLoaded', function () {
+      var el = document.getElementById('fatal');
+      el.style.display = 'block';
+      el.textContent = '请不要直接双击 index.html。\n请双击同目录下的 start.bat 启动（浏览器安全限制要求通过本地服务器加载）。';
+    });
+  }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
